@@ -174,7 +174,6 @@ body {
             Source code: <a href="https://github.com/superxc3/vial-web" target="_blank" rel="noopener">vial-web</a>
             &middot; <a href="https://github.com/superxc3/vial-gui/tree/xcmkb" target="_blank" rel="noopener">vial-gui</a>
             (GNU GPL v2 or later)
-            &middot; <a href="https://xcmkb-docs.gitbook.io/doc/firmware-changelog" target="_blank" rel="noopener">Firmware changelog</a>
         </p>
     </div>
     <div id="version">Vial: @VIAL_VER@<br>Web: @WEB_VER@<br>Support: @VIA_STACK_VER@</div>
@@ -254,6 +253,8 @@ body {
             }
         } else if (e.data.cmd == "load_layout") {
             loadLayout();
+        } else if (e.data.cmd == "load_picture") {
+            loadPicture();
         } else if (e.data.cmd == "save_layout") {
             saveLayout(e.data.layout);
         } else if (e.data.cmd == "fatal_error") {
@@ -423,6 +424,103 @@ body {
             cmd: "py",
             payload: `import webmain;webmain.window.on_layout_loaded(b${JSON.stringify(layout)})`,
         });
+    }
+
+    // A picture or GIF for the keyboard's OLED. The browser reads it (the Qt build here has no GIF support)
+    // and hands small greyscale frames to the OLED tab; see editor/oled_picture.py, which has the same limits.
+    const PICTURE_MAX_FRAMES = 127;
+    const PICTURE_MAX_SIDE = 128;
+
+    function pictureToPython(call) {
+        PThread.runningWorkers[0].postMessage({
+            cmd: "py",
+            payload: "import webmain;webmain.window.oled_configurator." + call,
+        });
+    }
+
+    async function loadPicture() {
+        if (!window.showOpenFilePicker) {
+            alert("File loading API unavailable. Please use a newer browser.");
+            return;
+        }
+        var handle;
+        try {
+            [handle] = await window.showOpenFilePicker({
+                types: [{
+                    description: "Pictures",
+                    accept: { "image/*": [".gif", ".png", ".jpg", ".jpeg", ".bmp", ".webp"] },
+                }],
+                multiple: false,
+            });
+        } catch (e) {
+            return;   // cancelled
+        }
+        try {
+            const file = await handle.getFile();
+            const pic = await readPicture(file);
+            pictureToPython(`on_picture_loaded(${JSON.stringify(file.name)}, ${pic.width}, ${pic.height}, ` +
+                            `${pic.duration}, "${pic.data}")`);
+        } catch (e) {
+            console.error("loadPicture:", e);
+            pictureToPython('on_picture_error("This file could not be read as a picture.")');
+        }
+    }
+
+    // {width, height, duration (ms), data: base64 of the greyscale frames, one after the other}
+    async function readPicture(file) {
+        var width = 0, height = 0, duration = 0, ctx = null;
+        const frames = [];
+
+        function add(image, w, h) {
+            if (!ctx) {
+                const scale = Math.min(1, PICTURE_MAX_SIDE / Math.max(w, h));
+                width = Math.max(1, Math.round(w * scale));
+                height = Math.max(1, Math.round(h * scale));
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                ctx = canvas.getContext("2d", {willReadFrequently: true});
+                ctx.imageSmoothingQuality = "high";
+            }
+            ctx.fillStyle = "#000";   // what transparency turns into
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(image, 0, 0, width, height);
+            const rgba = ctx.getImageData(0, 0, width, height).data;
+            const grey = new Uint8Array(width * height);
+            for (var i = 0; i < grey.length; ++i) {
+                grey[i] = (rgba[i * 4] * 77 + rgba[i * 4 + 1] * 151 + rgba[i * 4 + 2] * 28) >> 8;
+            }
+            frames.push(grey);
+        }
+
+        if (window.ImageDecoder && file.type && await ImageDecoder.isTypeSupported(file.type)) {
+            const decoder = new ImageDecoder({data: await file.arrayBuffer(), type: file.type});
+            await decoder.tracks.ready;
+            await decoder.completed;
+            const count = decoder.tracks.selectedTrack.frameCount;
+            const step = Math.max(1, Math.ceil(count / PICTURE_MAX_FRAMES));
+            for (var n = 0; n < count; ++n) {
+                const image = (await decoder.decode({frameIndex: n})).image;
+                duration += (image.duration || 0) / 1000;
+                if (n % step === 0) {
+                    add(image, image.displayWidth, image.displayHeight);
+                }
+                image.close();
+            }
+            decoder.close();
+        } else {
+            const image = await createImageBitmap(file);
+            add(image, image.width, image.height);
+            image.close();
+        }
+
+        const all = new Uint8Array(width * height * frames.length);
+        frames.forEach(function(grey, i) { all.set(grey, i * width * height); });
+        var binary = "";
+        for (var i = 0; i < all.length; i += 0x8000) {
+            binary += String.fromCharCode.apply(null, all.subarray(i, i + 0x8000));
+        }
+        return {width: width, height: height, duration: Math.round(duration), data: btoa(binary)};
     }
 
     // Default .vil name for the save dialog: the keyboard's product name, made filename-safe

@@ -2,7 +2,9 @@ var old_msg = self.onmessage;
 
 self.onmessage = function(e) {
     if (e.data.cmd == "py") {
-        _PyRun_SimpleString(allocateUTF8(e.data.payload));
+        var code = allocateUTF8(e.data.payload);
+        _PyRun_SimpleString(code);
+        _free(code);   // a picture is megabytes
     } else {
         old_msg(e);
     }

@@ -15,12 +15,18 @@ from protocol.constants import CMD_VIA_SET_KEYBOARD_VALUE, CMD_VIA_GET_KEYBOARD_
     CMD_VIA_KEYMAP_GET_BUFFER, CMD_VIA_VIAL_PREFIX, CMD_VIAL_GET_ENCODER, CMD_VIAL_SET_ENCODER, \
     CMD_VIAL_QMK_SETTINGS_GET, CMD_VIAL_QMK_SETTINGS_SET, CMD_VIAL_QMK_SETTINGS_RESET, CMD_VIAL_DYNAMIC_ENTRY_OP, \
     VIALRGB_SET_MODE, VIALRGB_SET_TRACKPAD_SETTINGS, VIALRGB_SET_TRACKPAD_LAYERS, VIALRGB_SET_POWER_SETTINGS, \
-    VIALRGB_SET_OLED_CONFIG, CMD_VIA_DYNAMIC_KEYMAP_RESET
+    VIALRGB_SET_OLED_CONFIG, CMD_VIA_DYNAMIC_KEYMAP_RESET, VIALRGB_GET_OLED_SETTINGS, VIALRGB_SET_OLED_SETTINGS, \
+    VIALRGB_OLED_SETTINGS_MAGIC, VIALRGB_OLED_SETTINGS_VERSION, VIALRGB_OLED_SETTINGS_SIZE, OLED_SETTINGS_DEFAULTS, \
+    OLED_BLOCK_ROWS
 from util import MSG_LEN
 
 # VialRGB settings whose GET answer is [0x08, sub-id] + the arguments of the last SET
 MIRRORED_LIGHTING = {VIALRGB_SET_MODE, VIALRGB_SET_TRACKPAD_SETTINGS, VIALRGB_SET_TRACKPAD_LAYERS,
                      VIALRGB_SET_POWER_SETTINGS}
+
+# Runtime OLED settings (VIALRGB 0x55) the demo offers when the recording has none: everything the v5.12
+# firmware can do, with its defaults
+DEMO_OLED_SETTINGS_CAPS = 0x73
 
 
 def _key(msg):
@@ -39,6 +45,23 @@ class DemoDevice:
         self.macros = self._buffer(CMD_VIA_MACRO_GET_BUFFER)
         self.response = b""
         self.warned = set()
+        self._add_oled_settings()
+
+    def _oled_settings_req(self):
+        return _key(bytes([CMD_VIA_LIGHTING_GET_VALUE, VIALRGB_GET_OLED_SETTINGS]))
+
+    def _add_oled_settings(self):
+        """ Recordings of older firmware have no 0x55 answer (or the echoed request): synthesise one, so demo
+        mode shows the OLED tab's Display page """
+        answer = self.answers.get(self._oled_settings_req(), b"")
+        if len(answer) > 3 and answer[2] == VIALRGB_OLED_SETTINGS_MAGIC \
+                and answer[3] == VIALRGB_OLED_SETTINGS_VERSION:
+            return
+        from protocol.keyboard_comm import pack_oled_settings
+        self.answers[self._oled_settings_req()] = bytes([
+            CMD_VIA_LIGHTING_GET_VALUE, VIALRGB_GET_OLED_SETTINGS, VIALRGB_OLED_SETTINGS_MAGIC,
+            VIALRGB_OLED_SETTINGS_VERSION, DEMO_OLED_SETTINGS_CAPS, len(OLED_BLOCK_ROWS),
+        ]) + pack_oled_settings(OLED_SETTINGS_DEFAULTS)
 
     def _buffer(self, cmd):
         """ Rebuild a memory the app reads in chunks (keymap, macros) from the recorded chunks """
@@ -105,6 +128,12 @@ class DemoDevice:
             if sub in MIRRORED_LIGHTING:
                 self.answers[_key(bytes([CMD_VIA_LIGHTING_GET_VALUE, sub]))] = \
                     bytes([CMD_VIA_LIGHTING_GET_VALUE]) + msg[1:]
+            elif sub == VIALRGB_SET_OLED_SETTINGS and msg[2] == VIALRGB_OLED_SETTINGS_VERSION:
+                # the GET answer has magic, version, caps and block count in front of the struct, so this is
+                # not a plain mirror: keep the head of the current answer and swap in the new struct
+                req = self._oled_settings_req()
+                head = self.answers[req][:6]
+                self.answers[req] = head + msg[3:3 + VIALRGB_OLED_SETTINGS_SIZE]
             elif sub == VIALRGB_SET_OLED_CONFIG:
                 self.answers[_key(bytes([CMD_VIA_LIGHTING_GET_VALUE]) + msg[1:3])] = \
                     bytes([CMD_VIA_LIGHTING_GET_VALUE]) + msg[1:8]

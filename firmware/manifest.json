@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-11-13T09:19:39Z",
+  "generated": "2026-12-10T14:02:34Z",
   "changelog_url": "https://xcmkb-docs.gitbook.io/doc/firmware-changelog",
   "boards": [
     {
@@ -173,8 +173,18 @@
       "batch": "",
       "batch_no": 3,
       "batch_label": "Batch 3&4 (Latest)",
-      "latest": "5.11b",
+      "latest": "5.12",
       "firmware": [
+        {
+          "version": "5.12",
+          "beta": false,
+          "product": "SoflePLUS2 TPS43 v5.12",
+          "file": "xcmkb_sofleplus2_tps43-v5.12.uf2",
+          "size": 218624,
+          "sha256": "769db81f919cd856e5b1976898769213c8c90a39f5ecd9faa66ab06102fbff7a",
+          "date": "2026-12-10",
+          "notes": ""
+        },
         {
           "version": "5.11b",
           "beta": false,
@@ -217,8 +227,18 @@
       "batch": "",
       "batch_no": 3,
       "batch_label": "Batch 3&4 (Latest)",
-      "latest": "5.11b",
+      "latest": "5.12",
       "firmware": [
+        {
+          "version": "5.12",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 v5.12",
+          "file": "xcmkb_sofleplus2_tps65-v5.12.uf2",
+          "size": 211968,
+          "sha256": "18edb0e487332eb5125ad93bb65aa55810b73021704296bf99b83b58d7c478de",
+          "date": "2026-12-10",
+          "notes": ""
+        },
         {
           "version": "5.11b",
           "beta": false,
@@ -261,8 +281,18 @@
       "batch": "",
       "batch_no": 3,
       "batch_label": "Batch 3&4 (Latest)",
-      "latest": "5.11hb",
+      "latest": "5.12h",
       "firmware": [
+        {
+          "version": "5.12h",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 Horizontal v5.12h",
+          "file": "xcmkb_sofleplus2_tps65h-v5.12h.uf2",
+          "size": 211968,
+          "sha256": "57fe3b1a8add91002792f5d58ceb24fd32fe6f354643282ccc75625cc26a1e33",
+          "date": "2026-12-10",
+          "notes": ""
+        },
         {
           "version": "5.11hb",
           "beta": false,

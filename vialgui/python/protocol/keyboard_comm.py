@@ -38,6 +38,55 @@ class ProtocolError(Exception):
     pass
 
 
+# Runtime OLED settings (VIALRGB 0x55): what a settings dict holds besides 'layout'
+OLED_SETTINGS_FIELDS = ('brightness', 'off', 'flip', 'ship', 'overlay_s', 'pic_rows', 'pic_frame_10ms')
+
+
+def oled_layout_valid(layout, pic_rows):
+    """Same check as the firmware: every shown block on the screen, no two on the same row."""
+    from protocol.constants import OLED_BLOCK_ROWS, OLED_B_PICTURE, OLED_SCREEN_ROWS, OLED_ROW_HIDDEN
+    if not isinstance(layout, (list, tuple)) or len(layout) != len(OLED_BLOCK_ROWS) \
+            or not all(isinstance(row, int) for row in layout):
+        return False
+    heights = list(OLED_BLOCK_ROWS)
+    heights[OLED_B_PICTURE] = pic_rows
+    used = [row + i for row, rows in zip(layout, heights) if row != OLED_ROW_HIDDEN for i in range(rows)]
+    return len(used) == len(set(used)) and all(0 <= row < OLED_SCREEN_ROWS for row in used)
+
+
+def pack_oled_settings(settings):
+    """17-byte oled_settings_t from a settings dict (missing keys take the defaults), clamped like the
+    firmware does (it sanitises again on its side)."""
+    from protocol.constants import OLED_SETTINGS_DEFAULTS, OLED_OPT_OFF, OLED_OPT_FLIP, OLED_OPT_SHIP, \
+        OLED_ANIM_MIN, OLED_ANIM_MAX, OLED_OVERLAY_MAX_S, OLED_DEFAULT_LAYOUT, OLED_SCREEN_ROWS
+    s = dict(OLED_SETTINGS_DEFAULTS)
+    s.update(settings)
+    pic_rows = max(1, min(OLED_SCREEN_ROWS, int(s['pic_rows'])))
+    layout = s['layout'] if oled_layout_valid(s['layout'], pic_rows) else OLED_DEFAULT_LAYOUT
+    return bytes([
+        max(0, min(255, int(s['brightness']))),
+        (OLED_OPT_OFF if s['off'] else 0) | (OLED_OPT_FLIP if s['flip'] else 0)
+        | (OLED_OPT_SHIP if s['ship'] else 0),
+        max(0, min(OLED_OVERLAY_MAX_S, int(s['overlay_s']))),
+    ]) + bytes(layout) + bytes([pic_rows, max(OLED_ANIM_MIN, min(OLED_ANIM_MAX, int(s['pic_frame_10ms'])))])
+
+
+def unpack_oled_settings(data):
+    """Settings dict from the 17-byte struct."""
+    from protocol.constants import OLED_OPT_OFF, OLED_OPT_FLIP, OLED_OPT_SHIP, OLED_DEFAULT_LAYOUT
+    layout = tuple(data[3:15])
+    return {
+        'brightness': data[0],
+        'off': 1 if data[1] & OLED_OPT_OFF else 0,
+        'flip': 1 if data[1] & OLED_OPT_FLIP else 0,
+        'ship': 1 if data[1] & OLED_OPT_SHIP else 0,
+        'overlay_s': data[2],
+        'layout': layout if oled_layout_valid(layout, data[15]) else OLED_DEFAULT_LAYOUT,
+        'pic_rows': data[15],
+        'pic_frame_10ms': data[16],
+    }
+
+
 class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, ProtocolKeyOverride, ProtocolAltRepeatKey):
     """ Low-level communication with a vial-enabled keyboard """
 
@@ -89,6 +138,15 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         self.encoder_events_supported = None
         self.trackpad_supported = False
         self.oled_supported = False
+        # Runtime OLED settings (VIALRGB 0x55, v5.12 firmware); see reload_oled_settings()
+        from protocol.constants import OLED_SETTINGS_DEFAULTS
+        # per screen: the left (or only) one, then the right one if there is one
+        self.oled_sides = [dict(OLED_SETTINGS_DEFAULTS)]
+        self.oled_settings_supported = False
+        self.oled_settings_caps = 0    # OLED_CAP_* bits
+        self.oled_pictures = [None]    # per screen: picture status, see reload_oled_picture()
+        # firmware answers VIALRGB 0x53 (sleep timeout) with a real value
+        self.power_supported = False
         self.oled_config = {
             'row1': 'SOFLE',
             'layer_names': ['L{}'.format(i) for i in range(10)],
@@ -321,6 +379,10 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
                     pass
                 try:
                     self.reload_oled_config()
+                    self.reload_oled_settings()
+                    if self.oled_settings_supported:
+                        for side in range(len(self.oled_sides)):
+                            self.reload_oled_picture(side)
                 except Exception:
                     pass
 
@@ -352,6 +414,8 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
             try:
                 pdata = self.usb_send(self.dev, struct.pack("BB", CMD_VIA_LIGHTING_GET_VALUE,
                                                             VIALRGB_GET_POWER_SETTINGS), retries=20)[2:]
+                # firmware without 0x53 echoes the request, so args[0] comes back 0
+                self.power_supported = len(pdata) > 0 and 1 <= pdata[0] <= 30
                 self.sleep_timeout_min = max(1, min(30, pdata[0] if len(pdata) else 1))
             except Exception:
                 pass
@@ -482,6 +546,14 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
                 "layer_names": list(self.oled_config.get("layer_names", [])),
             }
 
+        if getattr(self, 'oled_settings_supported', False):
+            data["oled_settings"] = dict(self.oled_sides[0])
+            if len(self.oled_sides) > 1:
+                data["oled_settings_right"] = dict(self.oled_sides[1])
+
+        if self.lighting_vialrgb and getattr(self, 'power_supported', False):
+            data["power_settings"] = {"sleep_timeout_min": self.sleep_timeout_min}
+
         if self.lighting_vialrgb:
             data["rgb_mode"] = self.rgb_mode
             data["rgb_speed"] = self.rgb_speed
@@ -543,6 +615,21 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
                 oled.get("row1", ""),
                 oled.get("layer_names", []),
             )
+
+        # Older .vil files have neither key; then nothing is sent
+        if getattr(self, 'oled_settings_supported', False):
+            for side, key in enumerate(("oled_settings", "oled_settings_right")[:len(self.oled_sides)]):
+                if isinstance(data.get(key), dict):
+                    self.set_oled_settings(self.merge_oled_settings(data[key], side), side)
+
+        if self.lighting_vialrgb and getattr(self, 'power_supported', False) \
+                and isinstance(data.get("power_settings"), dict):
+            try:
+                minutes = int(data["power_settings"]["sleep_timeout_min"])
+            except (KeyError, TypeError, ValueError):
+                minutes = None
+            if minutes is not None:
+                self.set_power_settings(minutes)
 
         if getattr(self, 'vialrgb_direct_supported', False) and "vialrgb_direct_colors" in data:
             saved = data["vialrgb_direct_colors"]
@@ -1040,3 +1127,100 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
             names.append('')
         names[layer_idx] = name[:5]
         self.oled_config['layer_names'] = names
+
+    def reload_oled_settings(self):
+        """Probe the runtime OLED settings (VIALRGB 0x55). Firmware without them echoes the request
+        (or a keymap without the hooks answers 0), so no magic -> oled_settings_supported stays False."""
+        from protocol.constants import VIALRGB_GET_OLED_SETTINGS, VIALRGB_OLED_SETTINGS_MAGIC, \
+            VIALRGB_OLED_SETTINGS_VERSION, VIALRGB_OLED_SETTINGS_SIZE, OLED_BLOCK_ROWS, OLED_CAP_TWO
+        self.oled_settings_supported = False
+
+        def read(*side):
+            data = self.usb_send(self.dev, struct.pack("BB", CMD_VIA_LIGHTING_GET_VALUE,
+                                                       VIALRGB_GET_OLED_SETTINGS) + bytes(side), retries=3)[2:]
+            if len(data) < 4 + VIALRGB_OLED_SETTINGS_SIZE or data[0] != VIALRGB_OLED_SETTINGS_MAGIC \
+                    or data[1] != VIALRGB_OLED_SETTINGS_VERSION or data[3] != len(OLED_BLOCK_ROWS):
+                return 0, None
+            return data[2], unpack_oled_settings(data[4:4 + VIALRGB_OLED_SETTINGS_SIZE])
+
+        caps, left = read()
+        if left is None:
+            return
+        self.oled_settings_caps = caps
+        self.oled_sides = [left]
+        if caps & OLED_CAP_TWO:
+            right = read(1)[1]
+            if right is not None:
+                self.oled_sides.append(right)
+        self.oled_pictures = [None] * len(self.oled_sides)
+        self.oled_settings_supported = True
+
+    def merge_oled_settings(self, saved, side=0):
+        """Current settings with the values from a .vil laid over them. Unknown or bad values, fields the
+        firmware does not offer (capability bits) and impossible layouts keep the current value."""
+        from protocol.constants import OLED_CAP_BRIGHTNESS, OLED_CAP_BLOCKS, OLED_CAP_OVERLAY, \
+            OLED_CAP_FLIP, OLED_CAP_OFF, OLED_CAP_SHIP
+        caps = {'brightness': OLED_CAP_BRIGHTNESS, 'off': OLED_CAP_OFF, 'flip': OLED_CAP_FLIP, 'ship': OLED_CAP_SHIP,
+                'overlay_s': OLED_CAP_OVERLAY,
+                'pic_rows': OLED_CAP_BLOCKS, 'pic_frame_10ms': OLED_CAP_BLOCKS}
+        merged = dict(self.oled_sides[side])
+        for key in OLED_SETTINGS_FIELDS:
+            if key not in saved or not (self.oled_settings_caps & caps[key]):
+                continue
+            try:
+                value = int(saved[key])
+            except (TypeError, ValueError):
+                continue
+            merged[key] = value
+        if self.oled_settings_caps & OLED_CAP_BLOCKS and oled_layout_valid(saved.get("layout"), merged["pic_rows"]):
+            merged["layout"] = tuple(saved["layout"])
+        if not oled_layout_valid(merged["layout"], merged["pic_rows"]):
+            merged["pic_rows"] = self.oled_sides[side]["pic_rows"]   # does not fit with the current layout
+        return merged
+
+    def set_oled_settings(self, settings, side=0):
+        """Send the runtime OLED settings (VIALRGB 0x55): one packet, version + 17-byte struct + side. The firmware
+        applies them at once and writes them to its EEPROM by itself a moment later."""
+        from protocol.constants import VIALRGB_SET_OLED_SETTINGS, VIALRGB_OLED_SETTINGS_VERSION
+        merged = dict(self.oled_sides[side])
+        merged.update(settings)
+        payload = pack_oled_settings(merged)
+        self.usb_send(self.dev, struct.pack("BBB", CMD_VIA_LIGHTING_SET_VALUE, VIALRGB_SET_OLED_SETTINGS,
+                                            VIALRGB_OLED_SETTINGS_VERSION) + payload + bytes([side]), retries=20)
+        self.oled_sides[side] = unpack_oled_settings(payload)
+
+    @staticmethod
+    def _parse_oled_picture(data):
+        """Status dict from a 0x56 answer, None if the firmware has no picture support"""
+        from protocol.constants import VIALRGB_OLED_PICTURE_MAGIC, VIALRGB_OLED_PICTURE_VERSION
+        if len(data) < 18 or data[2] != VIALRGB_OLED_PICTURE_MAGIC or data[3] != VIALRGB_OLED_PICTURE_VERSION:
+            return None
+        state, stored, received, max_bytes, rows, frames, crc, slave = struct.unpack("<BBHHBHIB", data[4:18])
+        return {'state': state, 'stored': bool(stored), 'received': received, 'max_bytes': max_bytes,
+                'rows': rows, 'frames': frames, 'crc': crc, 'slave': slave}
+
+    def reload_oled_picture(self, side=0):
+        """Picture status of a screen (VIALRGB 0x56), also kept in oled_pictures"""
+        from protocol.constants import VIALRGB_OLED_PICTURE
+        self.oled_pictures[side] = self._parse_oled_picture(
+            self.usb_send(self.dev, struct.pack("BBB", CMD_VIA_LIGHTING_GET_VALUE, VIALRGB_OLED_PICTURE, side),
+                          retries=3))
+        return self.oled_pictures[side]
+
+    def read_oled_picture(self, side, offset):
+        """Some bytes of the picture a screen has stored, None if there are none or the firmware (before
+        pictures could be read back, or without them) does not say"""
+        from protocol.constants import VIALRGB_OLED_PICTURE, OLED_PICTURE_READ, OLED_PICTURE_READ_MAGIC, \
+            OLED_PICTURE_READ_BYTES
+        data = self.usb_send(self.dev, struct.pack("<BBBBH", CMD_VIA_LIGHTING_GET_VALUE, VIALRGB_OLED_PICTURE,
+                                                   side, OLED_PICTURE_READ, offset), retries=3)
+        if bytes(data[2:6]) != struct.pack("<BBH", OLED_PICTURE_READ_MAGIC, side, offset):
+            return None
+        return bytes(data[6:6 + OLED_PICTURE_READ_BYTES])
+
+    def oled_picture_command(self, payload):
+        """Send a picture op (0x56 SET); the answer is the status"""
+        from protocol.constants import VIALRGB_OLED_PICTURE
+        return self._parse_oled_picture(
+            self.usb_send(self.dev, struct.pack("BB", CMD_VIA_LIGHTING_SET_VALUE, VIALRGB_OLED_PICTURE) + payload,
+                          retries=20))

@@ -57,6 +57,52 @@ VIALRGB_GET_OLED_CONFIG       = 0x52
 VIALRGB_SET_OLED_CONFIG       = 0x52
 VIALRGB_GET_POWER_SETTINGS    = 0x53
 VIALRGB_SET_POWER_SETTINGS    = 0x53
+# Runtime OLED settings (v5.12 firmware, quantum/vialrgb.h):
+# A keyboard with two screens (OLED_CAP_TWO) has settings for side 0, the left, and side 1, the right.
+#   GET [0] side -> [0] magic, [1] version, [2] capability bits, [3] number of blocks, [4..20] settings
+#   SET -> [0] version, [1..17] settings, [18] side
+# Settings (17 bytes): brightness, options, overlay seconds, then the first row of each of the 12 blocks, then
+# the rows of the picture and its frame time (10 ms units). Older firmware echoes the GET request (no magic).
+VIALRGB_GET_OLED_SETTINGS     = 0x55
+VIALRGB_SET_OLED_SETTINGS     = 0x55
+VIALRGB_OLED_SETTINGS_MAGIC   = 0x4F
+VIALRGB_OLED_SETTINGS_VERSION = 4
+VIALRGB_OLED_SETTINGS_SIZE    = 17
+# options
+OLED_OPT_OFF    = 0x01   # whole screen off
+OLED_OPT_FLIP   = 0x02   # upside-down
+OLED_OPT_SHIP   = 0x04   # the spaceship animation instead of the blocks
+# blocks on the screen, in wire order, and the rows each takes of the screen's 16
+OLED_B_NAME, OLED_B_OS, OLED_B_NUMLK, OLED_B_GESTURE, OLED_B_MODE, OLED_B_DPI, OLED_B_SCR, OLED_B_LAYER, \
+    OLED_B_DIGIT, OLED_B_WPM, OLED_B_CAPS, OLED_B_PICTURE = range(12)
+OLED_BLOCK_ROWS = (1, 1, 1, 2, 1, 1, 1, 1, 4, 3, 1, 0)   # the picture's rows are a setting
+OLED_ROW_HIDDEN = 0xFF
+OLED_DEFAULT_LAYOUT = (1, 2, 3, 4, 6, 8, 9, 10, 12, 0xFF, 0xFF, 0xFF)   # first row of each block
+OLED_SCREEN_ROWS = 16
+# capability bits in the GET reply
+OLED_CAP_BRIGHTNESS = 0x01
+OLED_CAP_BLOCKS     = 0x02
+OLED_CAP_SHIP       = 0x04
+OLED_CAP_OVERLAY    = 0x10
+OLED_CAP_FLIP       = 0x20
+OLED_CAP_OFF        = 0x40
+OLED_CAP_TWO        = 0x80
+OLED_ANIM_MIN, OLED_ANIM_MAX = 3, 50   # frame time in 10 ms units (30-500 ms)
+OLED_OVERLAY_MAX_S = 30
+OLED_SETTINGS_DEFAULTS = {
+    'brightness': 100, 'off': 0, 'flip': 0, 'ship': 0, 'overlay_s': 5, 'layout': OLED_DEFAULT_LAYOUT,
+    'pic_rows': 5, 'pic_frame_10ms': 10,
+}
+# Picture upload for the OLED (v5.12 firmware, quantum/vialrgb.h): GET and SET both answer the status
+VIALRGB_OLED_PICTURE          = 0x56
+VIALRGB_OLED_PICTURE_MAGIC    = 0x50
+VIALRGB_OLED_PICTURE_VERSION  = 1
+OLED_PICTURE_OP_BEGIN, OLED_PICTURE_OP_DATA = 1, 2
+OLED_PICTURE_DATA_MAX = 26   # bytes in one OP_DATA
+OLED_PICTURE_READ, OLED_PICTURE_READ_MAGIC, OLED_PICTURE_READ_BYTES = 1, 0x51, 26
+OLED_PICTURE_IDLE, OLED_PICTURE_ERASING, OLED_PICTURE_RECEIVING, OLED_PICTURE_SAVING, OLED_PICTURE_DONE, \
+    OLED_PICTURE_FAILED = range(6)
+OLED_PICTURE_SLAVE_FAILED = 2
 CMD_VIAL_GET_KEYBOARD_ID = 0x00
 CMD_VIAL_GET_SIZE = 0x01
 CMD_VIAL_GET_DEFINITION = 0x02

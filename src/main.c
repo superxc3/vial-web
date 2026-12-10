@@ -141,6 +141,15 @@ static PyObject * vialglue_load_layout(PyObject *self, PyObject *args) {
     return PyLong_FromLong(0);
 }
 
+static PyObject * vialglue_load_picture(PyObject *self, PyObject *args) {
+    // Ask the page for a picture or GIF for the keyboard's OLED; see index.html
+    EM_ASM({
+        postMessage({cmd: "load_picture"});
+    });
+
+    return PyLong_FromLong(0);
+}
+
 static PyObject * vialglue_save_layout(PyObject *self, PyObject *args) {
     const uint8_t *data;
 
@@ -236,6 +245,7 @@ static PyMethodDef VialglueMethods[] = {
     {"notify_ready",  vialglue_notify_ready, METH_VARARGS, ""},
     {"get_device_desc",  vialglue_get_device_desc, METH_VARARGS, ""},
     {"load_layout",  vialglue_load_layout, METH_VARARGS, ""},
+    {"load_picture",  vialglue_load_picture, METH_VARARGS, ""},
     {"save_layout",  vialglue_save_layout, METH_VARARGS, ""},
     {"fatal_error",  vialglue_fatal_error, METH_VARARGS, ""},
     {"fs_sync",  vialglue_fs_sync, METH_VARARGS, ""},
