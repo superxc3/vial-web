@@ -93,6 +93,17 @@ OLED_SETTINGS_DEFAULTS = {
     'brightness': 100, 'off': 0, 'flip': 0, 'ship': 0, 'overlay_s': 5, 'layout': OLED_DEFAULT_LAYOUT,
     'pic_rows': 5, 'pic_frame_10ms': 10,
 }
+# Launch effect and colour shift of the OddlyRight/XCMKB effects (v5.13 firmware, quantum/vialrgb.h):
+#   GET -> [0] magic, [1] version, [2] launch effect, [3] bitmask of launch effects, [4] colour shift
+#   SET -> [0] version, [1] launch effect, [2] colour shift, [3] bit 0 = play it now
+# The firmware saves it itself. Older firmware echoes the GET request (no magic).
+VIALRGB_XCMKB_LIGHTING         = 0x57
+VIALRGB_XCMKB_LIGHTING_MAGIC   = 0x58
+VIALRGB_XCMKB_LIGHTING_VERSION = 1
+# VialRGB effect ids from here up are the OddlyRight/XCMKB effects
+VIALRGB_XCMKB_EFFECTS = 0x1000
+VIALRGB_XCMKB_TOUCH   = 0x1008
+VIALRGB_XCMKB_LAUNCH_DEFAULT = 1    # Aurora Tide
 # Picture upload for the OLED (v5.12 firmware, quantum/vialrgb.h): GET and SET both answer the status
 VIALRGB_OLED_PICTURE          = 0x56
 VIALRGB_OLED_PICTURE_MAGIC    = 0x50

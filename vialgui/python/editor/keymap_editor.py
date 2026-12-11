@@ -11,6 +11,7 @@ from any_keycode_dialog import AnyKeycodeDialog
 from editor.basic_editor import BasicEditor
 from widgets.keyboard_widget import KeyboardWidget, EncoderWidget
 from keycodes.keycodes import Keycode
+from protocol.constants import VIALRGB_XCMKB_TOUCH, VIALRGB_XCMKB_LAUNCH_DEFAULT
 from widgets.square_button import SquareButton
 from tabbed_keycodes import TabbedKeycodes, keycode_filter_masked
 from util import tr, KeycodeDisplay
@@ -239,7 +240,15 @@ class KeymapEditor(BasicEditor):
             try:
                 with open(self.appctx.get_resource("resets/" + name), "rb") as inf:
                     data = inf.read()
-                return data if self.layout_matches(json.loads(data.decode("utf-8"))) else None
+                saved = json.loads(data.decode("utf-8"))
+                if not self.layout_matches(saved):
+                    return None
+                # v5.13: the factory lighting of firmware that has the Touch effect
+                if VIALRGB_XCMKB_TOUCH in self.keyboard.rgb_supported_effects:
+                    saved["rgb_mode"] = VIALRGB_XCMKB_TOUCH
+                    saved["xcmkb_lighting"] = {"launch": VIALRGB_XCMKB_LAUNCH_DEFAULT, "hue": 0}
+                    data = json.dumps(saved).encode("utf-8")
+                return data
             except Exception:
                 return None
         return None

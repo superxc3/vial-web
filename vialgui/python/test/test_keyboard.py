@@ -205,6 +205,60 @@ def oled_settings_reply(caps=0x73, head=bytes([100, 0, 5]), layout=OLED_LAYOUT):
     return bytes([0x08, 0x55, 0x4F, 0x04, caps, 12]) + head + bytes(layout) + b"\x05\x0a"
 
 
+class TestXcmkbLighting(unittest.TestCase):
+    """ Launch effect and colour shift (VIALRGB 0x57) """
+
+    @staticmethod
+    def prepare(reply):
+        kb, dev = TestKeyboard.prepare_keyboard(LAYOUT_2x2, [[[1, 2], [3, 4]]])
+        dev.expect("0857", reply)
+        kb.reload_xcmkb_lighting()
+        kb.lighting_vialrgb = True
+        kb.rgb_mode = kb.rgb_speed = 0
+        return kb, dev
+
+    def test_old_firmware(self):
+        for reply in ("0857", "08570000", "08575802010f"):   # echo, no hook, another version
+            kb, dev = self.prepare(reply)
+            self.assertFalse(kb.xcmkb_lighting_supported)
+            self.assertNotIn(b"xcmkb_lighting", kb.save_layout())
+            dev.finish()
+
+    def test_set(self):
+        kb, dev = self.prepare("08575801010f05")
+        self.assertEqual((kb.xcmkb_lighting_supported, kb.launch_effect, kb.xcmkb_hue), (True, 1, 5))
+        dev.expect("075701020500", "")
+        kb.set_xcmkb_lighting(launch=2)
+        dev.expect("07570102ff00", "")
+        kb.set_xcmkb_lighting(launch=7, hue=999)     # the firmware has no 7
+        dev.expect("07570102ff01", "")
+        kb.set_xcmkb_lighting(play=True)
+        dev.finish()
+
+    def test_vil(self):
+        kb, dev = self.prepare("08575801020f40")
+        kb.rgb_mode = 0x1003
+        data = kb.save_layout()
+        dev.finish()
+        # firmware with the effects
+        kb, dev = self.prepare("08575801010f00")
+        kb.rgb_supported_effects = {0, 0x1003}
+        dev.expect("0741031000000000", "")
+        dev.expect("075701024000", "")
+        dev.expect("09", "")
+        kb.restore_layout(data)
+        self.assertEqual((kb.rgb_mode, kb.launch_effect, kb.xcmkb_hue), (0x1003, 2, 0x40))
+        dev.finish()
+        # firmware without: the effect it runs stays
+        kb, dev = self.prepare("0857")
+        kb.rgb_mode = 6
+        dev.expect("0741060000000000", "")
+        dev.expect("09", "")
+        kb.restore_layout(data)
+        self.assertEqual(kb.rgb_mode, 6)
+        dev.finish()
+
+
 class TestOledSettings(unittest.TestCase):
     """ Runtime OLED settings (VIALRGB 0x55) and the sleep timeout (0x53) in .vil files """
 

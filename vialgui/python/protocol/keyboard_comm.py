@@ -18,7 +18,7 @@ from protocol.constants import CMD_VIA_GET_PROTOCOL_VERSION, CMD_VIA_GET_KEYBOAR
     VIALRGB_GET_DIRECT_COLORS, \
     VIALRGB_GET_TRACKPAD_SETTINGS, VIALRGB_SET_TRACKPAD_SETTINGS, \
     VIALRGB_GET_TRACKPAD_LAYERS, VIALRGB_SET_TRACKPAD_LAYERS, \
-    VIALRGB_GET_POWER_SETTINGS, VIALRGB_SET_POWER_SETTINGS, \
+    VIALRGB_GET_POWER_SETTINGS, VIALRGB_SET_POWER_SETTINGS, VIALRGB_XCMKB_EFFECTS, \
     CMD_VIAL_GET_KEYBOARD_ID, CMD_VIAL_GET_SIZE, CMD_VIAL_GET_DEFINITION, \
     CMD_VIAL_GET_ENCODER, CMD_VIAL_SET_ENCODER, CMD_VIAL_GET_UNLOCK_STATUS, CMD_VIAL_UNLOCK_START, CMD_VIAL_UNLOCK_POLL, \
     CMD_VIAL_LOCK, CMD_VIAL_QMK_SETTINGS_QUERY, CMD_VIAL_QMK_SETTINGS_GET, CMD_VIAL_QMK_SETTINGS_SET, \
@@ -145,6 +145,11 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         self.oled_settings_supported = False
         self.oled_settings_caps = 0    # OLED_CAP_* bits
         self.oled_pictures = [None]    # per screen: picture status, see reload_oled_picture()
+        # launch effect and colour shift (VIALRGB 0x57, v5.13 firmware); see reload_xcmkb_lighting()
+        self.xcmkb_lighting_supported = False
+        self.launch_effect = 0
+        self.launch_effects_mask = 0
+        self.xcmkb_hue = 0
         # firmware answers VIALRGB 0x53 (sleep timeout) with a real value
         self.power_supported = False
         self.oled_config = {
@@ -366,6 +371,11 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
                         self.rgb_supported_effects.add(value)
                     max_effect = max(max_effect, value)
 
+            try:
+                self.reload_xcmkb_lighting()
+            except Exception:
+                pass
+
             if self.rgb_supported_effects & {1, 45}:  # Direct Control or Customise
                 self.reload_vialrgb_direct_leds()
                 try:
@@ -559,6 +569,9 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
             data["rgb_speed"] = self.rgb_speed
             data["rgb_hsv"] = list(self.rgb_hsv)
 
+        if self.lighting_vialrgb and getattr(self, 'xcmkb_lighting_supported', False):
+            data["xcmkb_lighting"] = {"launch": self.launch_effect, "hue": self.xcmkb_hue}
+
         if getattr(self, 'vialrgb_direct_supported', False) and self.vialrgb_direct_colors:
             data["vialrgb_direct_colors"] = [list(c) for c in self.vialrgb_direct_colors]
 
@@ -639,12 +652,23 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
                 self.set_vialrgb_direct_fastset(0, colors)
 
         if self.lighting_vialrgb and "rgb_mode" in data:
-            self.rgb_mode = data["rgb_mode"]
+            # an OddlyRight/XCMKB effect this firmware does not have: keep the current effect
+            if data["rgb_mode"] < VIALRGB_XCMKB_EFFECTS or data["rgb_mode"] in self.rgb_supported_effects:
+                self.rgb_mode = data["rgb_mode"]
             self.rgb_speed = data.get("rgb_speed", self.rgb_speed)
             hsv = data.get("rgb_hsv")
             if hsv and len(hsv) == 3:
                 self.rgb_hsv = tuple(hsv)
             self._vialrgb_set_mode()
+
+        if self.lighting_vialrgb and getattr(self, 'xcmkb_lighting_supported', False) \
+                and isinstance(data.get("xcmkb_lighting"), dict):
+            saved = data["xcmkb_lighting"]
+            try:
+                self.set_xcmkb_lighting(int(saved.get("launch", self.launch_effect)),
+                                        int(saved.get("hue", self.xcmkb_hue)))
+            except (TypeError, ValueError):
+                pass
 
         if getattr(self, 'indicator_supported', False) and "indicator_assignments" in data:
             saved = data["indicator_assignments"]
@@ -804,6 +828,31 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         self.sleep_timeout_min = minutes
         self.usb_send(self.dev, struct.pack("BBB", CMD_VIA_LIGHTING_SET_VALUE,
                                             VIALRGB_SET_POWER_SETTINGS, minutes), retries=20)
+
+    def reload_xcmkb_lighting(self):
+        """Probe the launch effect setting (VIALRGB 0x57). Firmware without it echoes the request, so
+        no magic -> xcmkb_lighting_supported stays False."""
+        from protocol.constants import VIALRGB_XCMKB_LIGHTING, VIALRGB_XCMKB_LIGHTING_MAGIC, \
+            VIALRGB_XCMKB_LIGHTING_VERSION
+        self.xcmkb_lighting_supported = False
+        data = self.usb_send(self.dev, struct.pack("BB", CMD_VIA_LIGHTING_GET_VALUE,
+                                                   VIALRGB_XCMKB_LIGHTING), retries=20)[2:]
+        if len(data) < 5 or data[0] != VIALRGB_XCMKB_LIGHTING_MAGIC or data[1] != VIALRGB_XCMKB_LIGHTING_VERSION:
+            return
+        self.launch_effect, self.launch_effects_mask, self.xcmkb_hue = data[2], data[3], data[4]
+        self.xcmkb_lighting_supported = True
+
+    def set_xcmkb_lighting(self, launch=None, hue=None, play=False):
+        """Set the launch effect and / or the colour shift; the firmware saves them itself.
+        play: show the launch effect on the keyboard now."""
+        from protocol.constants import VIALRGB_XCMKB_LIGHTING, VIALRGB_XCMKB_LIGHTING_VERSION
+        if launch is not None and 0 <= launch < 8 and self.launch_effects_mask & (1 << launch):
+            self.launch_effect = launch
+        if hue is not None:
+            self.xcmkb_hue = max(0, min(255, int(hue)))
+        self.usb_send(self.dev, struct.pack("BBBBBB", CMD_VIA_LIGHTING_SET_VALUE, VIALRGB_XCMKB_LIGHTING,
+                                            VIALRGB_XCMKB_LIGHTING_VERSION, self.launch_effect,
+                                            self.xcmkb_hue, 1 if play else 0), retries=20)
 
     def reload_vialrgb_direct_leds(self):
         """Fetch LED count and per-LED matrix positions from the keyboard."""

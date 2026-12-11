@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QSiz
 
 from editor.basic_editor import BasicEditor
 from kle_serial import Key
+from protocol.constants import VIALRGB_XCMKB_EFFECTS
 from widgets.clickable_label import ClickableLabel
 from widgets.keyboard_widget import KeyboardWidget
 from util import tr, persist_app_data
@@ -136,6 +137,14 @@ def set_rgb_keys(kb_widget, keyboard):
 
 VIALRGB_DIRECT_IDX = 45
 
+# What the app calls our own effects. The brand lives here only: the firmware knows numbers.
+EFFECT_STYLES = ["QMK Effects", "OddlyRight/XCMKB Effects"]
+STYLE_QMK, STYLE_XCMKB = range(2)
+# offered in both styles: Disable, Customise
+EFFECTS_ANY_STYLE = {0, VIALRGB_DIRECT_IDX}
+# launch effects, by firmware number
+LAUNCH_EFFECTS = ["Off", "Aurora Tide", "Spark", "Power Up"]
+
 
 class QmkRgblightEffect:
 
@@ -240,6 +249,15 @@ VIALRGB_EFFECTS = [
     VialRGBEffect(43, "Pixel Rain"),
     VialRGBEffect(44, "Pixel Fractal"),
     VialRGBEffect(45, "Customise"),
+    # OddlyRight/XCMKB effects: ids of firmware quantum/vialrgb_effects.inc
+    VialRGBEffect(0x1001, "Aurora"),
+    VialRGBEffect(0x1002, "Ember"),
+    VialRGBEffect(0x1003, "Comet"),
+    VialRGBEffect(0x1004, "Ripple"),
+    VialRGBEffect(0x1005, "Afterglow"),
+    VialRGBEffect(0x1006, "Arc"),
+    VialRGBEffect(0x1007, "Momentum"),
+    VialRGBEffect(0x1008, "Touch"),
 ]
 
 
@@ -411,6 +429,15 @@ class VialRGBHandler(BasicHandler):
 
         row = container.rowCount()
 
+        self.lbl_effect_style = QLabel(tr("RGBConfigurator", "Effect Style"))
+        container.addWidget(self.lbl_effect_style, row, 0)
+        self.effect_style = QComboBox()
+        for name in EFFECT_STYLES:
+            self.effect_style.addItem(name)
+        self.effect_style.currentIndexChanged.connect(self.on_effect_style_changed)
+        container.addWidget(self.effect_style, row, 1)
+        row += 1
+
         self.lbl_rgb_effect = QLabel(tr("RGBConfigurator", "RGB Effect"))
         container.addWidget(self.lbl_rgb_effect, row, 0)
         self.rgb_effect = QComboBox()
@@ -454,7 +481,40 @@ class VialRGBHandler(BasicHandler):
         self.rgb_sleep.valueChanged.connect(self.on_rgb_sleep_changed)
         container.addWidget(self.rgb_sleep, row + 4, 1)
 
-        self.widgets = [self.lbl_rgb_effect, self.rgb_effect, self.lbl_rgb_brightness, self.rgb_brightness,
+        # OddlyRight/XCMKB effects have their own colours: a shift round the colour wheel instead of
+        # RGB Color, in the same place
+        self.lbl_hue = QLabel(tr("RGBConfigurator", "Colour Shift"))
+        container.addWidget(self.lbl_hue, row + 1, 0)
+        self.hue = QSlider(QtCore.Qt.Horizontal)
+        self.hue.setMinimum(0)
+        self.hue.setMaximum(255)
+        self.hue.setToolTip(tr("RGBConfigurator", "Far left = the effect's own colours."))
+        self.hue.valueChanged.connect(self.on_hue_changed)
+        container.addWidget(self.hue, row + 1, 1)
+
+        self.lbl_launch = QLabel(tr("RGBConfigurator", "Launch Effect"))
+        container.addWidget(self.lbl_launch, row + 5, 0)
+        self.launch_box = QWidget()
+        launch_layout = QHBoxLayout()
+        launch_layout.setContentsMargins(0, 0, 0, 0)
+        self.launch_box.setLayout(launch_layout)
+        self.launch = QComboBox()
+        self.launch.setToolTip(tr("RGBConfigurator",
+            "Plays when the keyboard is plugged in or the PC starts. Saved at once."))
+        self.launch.currentIndexChanged.connect(self.on_launch_changed)
+        launch_layout.addWidget(self.launch, 1)
+        self.launch_preview = QPushButton(tr("RGBConfigurator", "Preview"))
+        self.launch_preview.setToolTip(tr("RGBConfigurator", "Play it on the keyboard now."))
+        self.launch_preview.clicked.connect(self.on_launch_preview)
+        launch_layout.addWidget(self.launch_preview)
+        container.addWidget(self.launch_box, row + 5, 1)
+
+        self.style = STYLE_QMK
+        self.launch_ids = []
+
+        self.widgets = [self.lbl_effect_style, self.effect_style, self.lbl_hue, self.hue,
+                        self.lbl_launch, self.launch_box, self.launch, self.launch_preview,
+                        self.lbl_rgb_effect, self.rgb_effect, self.lbl_rgb_brightness, self.rgb_brightness,
                         self.lbl_rgb_color, self.rgb_color, self.lbl_rgb_speed, self.rgb_speed,
                         self.lbl_rgb_sleep, self.rgb_sleep]
 
@@ -470,9 +530,50 @@ class VialRGBHandler(BasicHandler):
         self.keyboard.set_power_settings(value)
 
     def on_rgb_effect_changed(self, index):
+        # -1: the list is being rebuilt; None: the "Choose an effect" line
+        if not 0 <= index < len(self.effects) or self.effects[index] is None:
+            return
         vialrgb_id = self.effects[index].idx
         self.keyboard.set_vialrgb_mode(vialrgb_id)
+        self.update_visibility()
         self.mode_changed.emit(vialrgb_id)
+
+    def on_effect_style_changed(self, index):
+        # only changes which effects are listed; the lights change when one is picked
+        self.style = index
+        self.rgb_effect.blockSignals(True)
+        self.rebuild_effects()
+        self.rgb_effect.blockSignals(False)
+
+    def on_hue_changed(self, value):
+        self.keyboard.set_xcmkb_lighting(hue=value)
+
+    def on_launch_changed(self, index):
+        if 0 <= index < len(self.launch_ids):
+            self.keyboard.set_xcmkb_lighting(launch=self.launch_ids[index])
+            self.update_visibility()
+
+    def on_launch_preview(self):
+        self.keyboard.set_xcmkb_lighting(play=True)
+
+    def has_xcmkb_effects(self):
+        return any(idx >= VIALRGB_XCMKB_EFFECTS for idx in self.keyboard.rgb_supported_effects)
+
+    def update_visibility(self):
+        """ Show only what this keyboard and the current effect use """
+        mode = self.keyboard.rgb_mode
+        launch = self.keyboard.xcmkb_lighting_supported
+        shift = launch and mode >= VIALRGB_XCMKB_EFFECTS
+        for w in (self.lbl_effect_style, self.effect_style):
+            w.setVisible(self.has_xcmkb_effects())
+        for w in (self.lbl_rgb_color, self.rgb_color):
+            w.setVisible(not shift)
+        for w in (self.lbl_hue, self.hue):
+            w.setVisible(shift)
+        for w in (self.lbl_launch, self.launch_box):
+            w.setVisible(launch)
+        # it does not play with RGB off
+        self.launch_preview.setEnabled(mode != 0 and self.keyboard.launch_effect != 0)
 
     def on_rgb_color(self):
         self.dlg_color = QColorDialog()
@@ -498,24 +599,47 @@ class VialRGBHandler(BasicHandler):
                                1.0)
 
     def rebuild_effects(self):
+        """ Fill the effect list for the chosen style and select the keyboard's effect """
         self.effects = []
         for effect in VIALRGB_EFFECTS:
-            if effect.idx in self.keyboard.rgb_supported_effects:
+            if effect.idx not in self.keyboard.rgb_supported_effects:
+                continue
+            style = STYLE_XCMKB if effect.idx >= VIALRGB_XCMKB_EFFECTS else STYLE_QMK
+            if style == self.style or effect.idx in EFFECTS_ANY_STYLE:
                 self.effects.append(effect)
+        if not any(effect.idx == self.keyboard.rgb_mode for effect in self.effects):
+            # the effect that runs is in the other style
+            self.effects.insert(0, None)
 
         self.rgb_effect.clear()
         for effect in self.effects:
-            self.rgb_effect.addItem(effect.name)
+            self.rgb_effect.addItem(tr("RGBConfigurator", "Choose an effect...") if effect is None else effect.name)
+        for x, effect in enumerate(self.effects):
+            if effect is not None and effect.idx == self.keyboard.rgb_mode:
+                self.rgb_effect.setCurrentIndex(x)
+                break
 
     def update_from_keyboard(self):
         if not self.valid():
             return
 
+        mode = self.keyboard.rgb_mode
+        if not self.has_xcmkb_effects():
+            self.style = STYLE_QMK
+        elif mode not in EFFECTS_ANY_STYLE:
+            self.style = STYLE_XCMKB if mode >= VIALRGB_XCMKB_EFFECTS else STYLE_QMK
+        self.effect_style.setCurrentIndex(self.style)
         self.rebuild_effects()
-        for x, effect in enumerate(self.effects):
-            if effect.idx == self.keyboard.rgb_mode:
-                self.rgb_effect.setCurrentIndex(x)
-                break
+
+        self.hue.setValue(self.keyboard.xcmkb_hue)
+        self.launch_ids = [x for x in range(len(LAUNCH_EFFECTS)) if self.keyboard.launch_effects_mask & (1 << x)]
+        self.launch.clear()
+        for x in self.launch_ids:
+            self.launch.addItem(LAUNCH_EFFECTS[x])
+        if self.keyboard.launch_effect in self.launch_ids:
+            self.launch.setCurrentIndex(self.launch_ids.index(self.keyboard.launch_effect))
+        self.update_visibility()
+
         self.rgb_brightness.setMaximum(self.keyboard.rgb_maximum_brightness)
         self.rgb_brightness.setValue(self.keyboard.rgb_hsv[2])
         self.rgb_speed.setValue(self.keyboard.rgb_speed)
@@ -798,7 +922,7 @@ class IndicatorWidget(QWidget):
             "Pick a colour with the swatch, then click keys: a key is added in that colour, "
             "recoloured if it has another colour, or removed if it already has it.\n"
             "Squares under the keyboard are underglow LEDs.\n"
-            "Remember to click 'Apply to Keyboard', then 'Save' (bottom-right), for changes to take effect and persist."))
+            "Click 'Apply to Keyboard' to send these colours to the keyboard and save them."))
         help_lbl.setWordWrap(True)
         help_lbl.setAlignment(Qt.AlignCenter)
         outer.addWidget(help_lbl)
@@ -1032,6 +1156,7 @@ class IndicatorWidget(QWidget):
         self.keyboard.set_vialrgb_indicator_leds(self._assignments)
         self.keyboard.set_vialrgb_indicator_colors(self._assignments)
         self.keyboard.set_vialrgb_indicator_led_colors(self._assignments)
+        self.keyboard.save_rgb()
 
     # ------------------------------------------------------------------
     # Persistence

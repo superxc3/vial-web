@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-10T14:02:34Z",
+  "generated": "2026-12-11T00:56:53Z",
   "changelog_url": "https://xcmkb-docs.gitbook.io/doc/firmware-changelog",
   "boards": [
     {
@@ -35,8 +35,18 @@
       "batch": "Legendary",
       "batch_no": 1,
       "batch_label": "Batch 1: Legendary",
-      "latest": "5.10",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "SoflePLUS2 TPS43 v5.13 Legendary",
+          "file": "xcmkb_sofleplus2ano_tps43-v5.13.uf2",
+          "size": 239616,
+          "sha256": "d700fcc04fab6351e1cdbcdbb6e67bcf0924b6214541d6da1ca212f510a11364",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.10",
           "beta": false,
@@ -58,8 +68,18 @@
       "batch": "Legendary RGB",
       "batch_no": 1,
       "batch_label": "Batch 1: Legendary RGB",
-      "latest": "5.10",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "SoflePLUS2 TPS43 v5.13 Legendary RGB",
+          "file": "xcmkb_sofleplus2legendaryrgb_tps43-v5.13.uf2",
+          "size": 240128,
+          "sha256": "cae9c951120834949287b0a970a01bcbac94a8c76d977b4c2aa6015c43013fbe",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.10",
           "beta": false,
@@ -81,8 +101,18 @@
       "batch": "Legendary",
       "batch_no": 1,
       "batch_label": "Batch 1: Legendary",
-      "latest": "5.10",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 v5.13 Legendary",
+          "file": "xcmkb_sofleplus2ano_tps65-v5.13.uf2",
+          "size": 232960,
+          "sha256": "22d7aca4dfd96cfe2e5fb4811ea2946387d7508e3da03c727dd0ab9983d106d1",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.10",
           "beta": false,
@@ -104,8 +134,18 @@
       "batch": "Legendary RGB",
       "batch_no": 1,
       "batch_label": "Batch 1: Legendary RGB",
-      "latest": "5.10",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 v5.13 Legendary RGB",
+          "file": "xcmkb_sofleplus2legendaryrgb_tps65-v5.13.uf2",
+          "size": 233472,
+          "sha256": "ecc32da3b14c0547c51140d478f6b59e5fd8f984f60dc2826efc3e0a45c16116",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.10",
           "beta": false,
@@ -119,6 +159,52 @@
       ]
     },
     {
+      "id": "sofleplus2ano/tps65h",
+      "name": "Batch 1: Legendary - TPS65 Horizontal",
+      "family": "SoflePLUS2",
+      "trackpad": "TPS65",
+      "horizontal": true,
+      "batch": "Legendary",
+      "batch_no": 1,
+      "batch_label": "Batch 1: Legendary",
+      "latest": "5.13h",
+      "firmware": [
+        {
+          "version": "5.13h",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 Horizontal v5.13h Legendary",
+          "file": "xcmkb_sofleplus2ano_tps65h-v5.13h.uf2",
+          "size": 232960,
+          "sha256": "b7badf2d157fb00e06584023e63c900613b90d2a1489aef01ec25af9d02c6a75",
+          "date": "2026-12-11",
+          "notes": ""
+        }
+      ]
+    },
+    {
+      "id": "sofleplus2legendaryrgb/tps65h",
+      "name": "Batch 1: Legendary RGB - TPS65 Horizontal",
+      "family": "SoflePLUS2",
+      "trackpad": "TPS65",
+      "horizontal": true,
+      "batch": "Legendary RGB",
+      "batch_no": 1,
+      "batch_label": "Batch 1: Legendary RGB",
+      "latest": "5.13h",
+      "firmware": [
+        {
+          "version": "5.13h",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 Horizontal v5.13h Legendary RGB",
+          "file": "xcmkb_sofleplus2legendaryrgb_tps65h-v5.13h.uf2",
+          "size": 233472,
+          "sha256": "48dc691a88ee648b570b1fb8d3ffe6d629e6b8ace65456ca8cd612bc3d976a35",
+          "date": "2026-12-11",
+          "notes": ""
+        }
+      ]
+    },
+    {
       "id": "sofleplus2u/tps43",
       "name": "Batch 2: Signature RGB - TPS43",
       "family": "SoflePLUS2",
@@ -127,8 +213,18 @@
       "batch": "Signature RGB",
       "batch_no": 2,
       "batch_label": "Batch 2: Signature RGB",
-      "latest": "5.10",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "SoflePLUS2 TPS43 v5.13 Signature RGB",
+          "file": "xcmkb_sofleplus2u_tps43-v5.13.uf2",
+          "size": 240128,
+          "sha256": "fc0b5758bdcff27c4e5f18e86d2e8c9921999d2b4547f54ba94f84c559b49881",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.10",
           "beta": false,
@@ -150,8 +246,18 @@
       "batch": "Signature RGB",
       "batch_no": 2,
       "batch_label": "Batch 2: Signature RGB",
-      "latest": "5.10",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 v5.13 Signature RGB",
+          "file": "xcmkb_sofleplus2u_tps65-v5.13.uf2",
+          "size": 233472,
+          "sha256": "ee1095f21ffec69593a0119bb6f174b0f819a666a5ba53bf618d3da740eaae2d",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.10",
           "beta": false,
@@ -165,6 +271,29 @@
       ]
     },
     {
+      "id": "sofleplus2u/tps65h",
+      "name": "Batch 2: Signature RGB - TPS65 Horizontal",
+      "family": "SoflePLUS2",
+      "trackpad": "TPS65",
+      "horizontal": true,
+      "batch": "Signature RGB",
+      "batch_no": 2,
+      "batch_label": "Batch 2: Signature RGB",
+      "latest": "5.13h",
+      "firmware": [
+        {
+          "version": "5.13h",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 Horizontal v5.13h Signature RGB",
+          "file": "xcmkb_sofleplus2u_tps65h-v5.13h.uf2",
+          "size": 233472,
+          "sha256": "2212117326363c3e5ad3ed5435b209f79945f4f060ab9e7e028864a27627853e",
+          "date": "2026-12-11",
+          "notes": ""
+        }
+      ]
+    },
+    {
       "id": "sofleplus2/tps43",
       "name": "Batch 3&4 (Latest) - TPS43",
       "family": "SoflePLUS2",
@@ -173,8 +302,18 @@
       "batch": "",
       "batch_no": 3,
       "batch_label": "Batch 3&4 (Latest)",
-      "latest": "5.12",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "SoflePLUS2 TPS43 v5.13",
+          "file": "xcmkb_sofleplus2_tps43-v5.13.uf2",
+          "size": 240128,
+          "sha256": "f8ae5ab98132d7f37345d98e3bd7b13d53f7a8dbe3fc8943df22b47f3d5b1b74",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.12",
           "beta": false,
@@ -227,8 +366,18 @@
       "batch": "",
       "batch_no": 3,
       "batch_label": "Batch 3&4 (Latest)",
-      "latest": "5.12",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 v5.13",
+          "file": "xcmkb_sofleplus2_tps65-v5.13.uf2",
+          "size": 233472,
+          "sha256": "8db803876e82fd92c064d7f5c2896607ef6e053b66acbf026d7a49ecada00f7d",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.12",
           "beta": false,
@@ -281,8 +430,18 @@
       "batch": "",
       "batch_no": 3,
       "batch_label": "Batch 3&4 (Latest)",
-      "latest": "5.12h",
+      "latest": "5.13h",
       "firmware": [
+        {
+          "version": "5.13h",
+          "beta": false,
+          "product": "SoflePLUS2 TPS65 Horizontal v5.13h",
+          "file": "xcmkb_sofleplus2_tps65h-v5.13h.uf2",
+          "size": 233472,
+          "sha256": "ca78a7c283acf2d72f10df013be422fc5a1d284e116e4b3b00a79ab0ab1a72fd",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.12h",
           "beta": false,
@@ -335,8 +494,18 @@
       "batch": "2025",
       "batch_no": 11,
       "batch_label": "CornePLUS2 (2025, no disc)",
-      "latest": "5.11b",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "CornePLUS2 (2025) TPS43 v5.13",
+          "file": "xcmkb_corneplus2_classic2025-v5.13.uf2",
+          "size": 231424,
+          "sha256": "848daf81ab758555ea0b55989f97a3b8227b22e3d2bf7182a325ef667e60ce04",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.11b",
           "beta": false,
@@ -369,8 +538,18 @@
       "batch": "",
       "batch_no": 12,
       "batch_label": "CornePLUS2 (current, with disc)",
-      "latest": "5.11b",
+      "latest": "5.13",
       "firmware": [
+        {
+          "version": "5.13",
+          "beta": false,
+          "product": "CornePLUS2 TPS43 v5.13",
+          "file": "xcmkb_corneplus2_disc-v5.13.uf2",
+          "size": 232448,
+          "sha256": "b49eaeee7cd998a614fb426b4ce9ea986da5f45aea29c2144cce0ac9975eb6f1",
+          "date": "2026-12-11",
+          "notes": ""
+        },
         {
           "version": "5.11b",
           "beta": false,

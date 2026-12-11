@@ -48,7 +48,8 @@ _CHORD_FROM = (5, 11, 0, "b")
 _MIRROR_FAMILIES = ("SoflePLUS2", "CornePLUS2")   # split boards whose halves can come up as the wrong hand
 # column of the two keys the mirror fix borrows: CornePLUS2 is often used as a 36-key board without the
 # outer column, so it takes Q and A (one column in); SoflePLUS2 keeps the outer ` and Esc
-_MIRROR_COLUMN = {"CornePLUS2": 1}
+# (the matrix column: the CornePLUS2 2025 PCB wires the left half's columns the other way round)
+_MIRROR_COLUMN = {("CornePLUS2", ""): 1, ("CornePLUS2", "2025"): 4}
 
 # Batches whose half with the USB cable can come up as the wrong hand after an update (EE_HANDS)
 
@@ -98,7 +99,8 @@ def _version_key(version):
 
 def _has_chord(board, version):
     """Whether the running firmware enters update mode on the 3-key hold."""
-    if not board or board["family"] != "SoflePLUS2" or not version:
+    # the Legendary and Signature RGB batches keep the one corner key
+    if not board or board["family"] != "SoflePLUS2" or board["batch"] or not version:
         return False
     key = _version_key(version)
     return key[:3] + (key[3].replace("h", ""),) >= _CHORD_FROM
@@ -153,18 +155,26 @@ def _centered_scroll(inner_layout):
 
 
 class MiniHalf(QWidget):
-    """A small left half (6 x 4 keys, column stagger) with some keys marked: {(row, col): (colour, label)}.
+    """A small left half with some keys marked: {(row, column as seen): (colour, label)}. SoflePLUS2:
+    6 x 4 keys; corne: 6 x 3 and the three thumb keys, placed as in the CornePLUS2 vial.json.
     Only a pointer to where the keys are, so it stays small (about a sixth of the Matrix tester)."""
 
     KEY = 20
     GAP = 4
     STAGGER = (3, 3, 0, -2, 0, 1)
+    CORNE_STAGGER = (9, 9, 3, 0, 3, 6)
+    # centre (in keys), rotation, height (in keys)
+    CORNE_THUMBS = ((4.0, 3.75, 0, 1), (5.13, 3.9, 15, 1), (6.27, 4.13, 30, 1.5))
 
-    def __init__(self, marks, parent=None):
+    def __init__(self, marks, corne=False, parent=None):
         super().__init__(parent)
         self.marks = marks
+        self.corne = corne
         step = self.KEY + self.GAP
-        self.setFixedSize(6 * step + 2, 4 * step + 8)
+        if corne:
+            self.setFixedSize(round(7.3 * step), round(5.15 * step) + 4)
+        else:
+            self.setFixedSize(6 * step + 2, 4 * step + 8)
 
     def paintEvent(self, ev):
         p = QPainter(self)
@@ -174,24 +184,71 @@ class MiniHalf(QWidget):
         font.setBold(True)
         font.setPixelSize(12)
         p.setFont(font)
-        base = self.palette().color(self.foregroundRole())
-        for r in range(4):
+        edge = QColor(self.palette().color(self.foregroundRole()))
+        edge.setAlpha(90)
+        plain = QPen(edge, 1)
+        stagger = self.CORNE_STAGGER if self.corne else self.STAGGER
+        for r in range(3 if self.corne else 4):
             for c in range(6):
-                rect = QRectF(c * step + 1, r * step + 4 + self.STAGGER[c], self.KEY, self.KEY)
+                rect = QRectF(c * step + 1, r * step + 4 + stagger[c], self.KEY, self.KEY)
                 mark = self.marks.get((r, c))
                 if mark:
                     p.setPen(Qt.NoPen)
                     p.setBrush(QColor(mark[0]))
                 else:
-                    edge = QColor(base)
-                    edge.setAlpha(90)
-                    p.setPen(QPen(edge, 1))
+                    p.setPen(plain)
                     p.setBrush(Qt.NoBrush)
                 p.drawRoundedRect(rect, 3, 3)
                 if mark and mark[1]:
                     p.setPen(QColor("#1e1e1e"))
                     p.drawText(rect, Qt.AlignCenter, mark[1])
+        if self.corne:
+            p.setPen(plain)
+            p.setBrush(Qt.NoBrush)
+            for (x, y, turn, height) in self.CORNE_THUMBS:
+                h = height * step - self.GAP
+                p.save()
+                p.translate(x * step + 1 - self.GAP / 2, y * step + 4 - self.GAP / 2)
+                p.rotate(turn)
+                p.drawRoundedRect(QRectF(-self.KEY / 2, -h / 2, self.KEY, h), 3, 3)
+                p.restore()
         p.end()
+
+
+class TrackpadShape(QWidget):
+    """Outline of a trackpad, to tell the SoflePLUS2 variants apart by size and direction."""
+
+    def __init__(self, width, height, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(width + 2, height + 2)
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        edge = QColor(self.palette().color(self.foregroundRole()))
+        edge.setAlpha(170)
+        p.setPen(QPen(edge, 1.5))
+        p.drawRoundedRect(QRectF(1, 1, self.width() - 2, self.height() - 2), 4, 4)
+        p.end()
+
+
+def _trackpad_guide():
+    """Note under the board choice: which SoflePLUS2 trackpad is which."""
+    grid = QGridLayout()
+    grid.setContentsMargins(0, 0, 0, 0)
+    grid.setHorizontalSpacing(10)
+    grid.setVerticalSpacing(4)
+    for r, (size, name, look) in enumerate([
+        ((20, 20), "TPS43", tr("Updates", "small square")),
+        ((24, 34), "TPS65", tr("Updates", "large rectangle, vertical (taller than wide)")),
+        ((34, 24), "TPS65 Horizontal", tr("Updates", "large rectangle, horizontal (wider than tall)")),
+    ]):
+        grid.addWidget(TrackpadShape(*size), r, 0, Qt.AlignCenter)
+        grid.addWidget(QLabel("<b>{}</b>: {}".format(name, look)), r, 1)
+    grid.setColumnStretch(1, 1)
+    w = QWidget()
+    w.setLayout(grid)
+    return w
 
 
 class SaveLayoutCheck(QDialog):
@@ -250,7 +307,7 @@ class MirrorFix:
     @staticmethod
     def positions(keyboard, col=0):
         """{(row, col): keycode} for the two marked keys and their mirrors, or None if the matrix is
-        not split into two equal halves of rows (left rows first, outer column 0 on both)."""
+        not split into two equal halves of rows (left rows first)."""
         rows = keyboard.rows
         if rows < 4 or rows % 2:
             return None
@@ -271,7 +328,9 @@ class MirrorFix:
         if pending and pending.get("product") == product:
             originals = pending["keys"]     # applied before and not restored yet: keep the real originals
         else:
-            originals = {"{},{}".format(r, c): keyboard.layout[(0, r, c)] for (r, c) in targets}
+            originals = {}
+        for (r, c) in targets:
+            originals.setdefault("{},{}".format(r, c), keyboard.layout[(0, r, c)])
         with open(cls._path(), "w", encoding="utf-8") as outf:
             json.dump({"product": product, "keys": originals}, outf)
         persist_app_data()
@@ -307,11 +366,12 @@ class MirrorFix:
 
 class MirrorFixDialog(QDialog):
 
-    def __init__(self, keyboard, product, col=0, parent=None):
+    def __init__(self, keyboard, product, col=0, corne=False, parent=None):
         super().__init__(parent)
         self.keyboard = keyboard
         self.product = product
-        self.col = col
+        self.col = col          # matrix column of the two keys
+        self.corne = corne
         self.applied = False
         self.setWindowTitle(tr("Updates", "Fix a mirrored keymap"))
         self.setFixedWidth(460)
@@ -319,11 +379,13 @@ class MirrorFixDialog(QDialog):
         lay.setSpacing(10)
         lay.addWidget(_wrapped(tr("Updates", "Fix a mirrored keymap"), bold=True))
         lay.addWidget(_wrapped(tr("Updates", "After an update the keymap can come out mirrored (mostly on older batches) when "
-                                             "the USB cable is in the left half (pressing Q types P). This tells the "
-                                             "keyboard that the half with the cable is the left half.")))
+                                             "the USB cable is in the left half (pressing Q types {}). This tells the "
+                                             "keyboard that the half with the cable is the left half.")
+                               .format("U" if col == 4 else "P")))
         lay.addWidget(_wrapped(tr("Updates", "Make sure the USB cable is plugged into the LEFT half."), bold=True))
 
-        pic = MiniHalf({(0, col): (_AMBER, "A"), (1, col): (_GREEN, "B")})
+        seen = 1 if corne else 0
+        pic = MiniHalf({(0, seen): (_AMBER, "A"), (1, seen): (_GREEN, "B")}, corne)
         lay.addWidget(pic, 0, Qt.AlignHCenter)
 
         self.lbl_steps = _wrapped(tr("Updates", "Click Set up keys: the page changes two keys of the left half for a "
@@ -353,8 +415,7 @@ class MirrorFixDialog(QDialog):
                 self.lbl_error.show()
                 return
             self.applied = True
-            where = tr("Updates", "top-left corner") if self.col == 0 else \
-                tr("Updates", "top row, one key in from the corner")
+            where = tr("Updates", "where Q normally is") if self.corne else tr("Updates", "top-left corner")
             self.lbl_steps.setText(tr("Updates",
                                       "1.  Press key A ({}) once: the keyboard now knows it is the left half.\n"
                                       "2.  Press key B (just below it) once: the keyboard restarts by itself.\n"
@@ -434,6 +495,7 @@ class Updates(BasicEditor):
         info.setVerticalSpacing(6)
         info.setColumnMinimumWidth(1, 420)
         self.lbl_notes = _wrapped()
+        self.lbl_fallback = _wrapped()
         self.combo_board = QComboBox()
         for b in self.boards:
             self.combo_board.addItem(b["name"], b["id"])
@@ -449,7 +511,9 @@ class Updates(BasicEditor):
         for r, (key, caption, widget) in enumerate([
             ("choose", "Choose your board:", self.combo_board),
             ("hint", "", self.lbl_hint),
+            ("trackpad", "SoflePLUS2 trackpad:", _trackpad_guide()),
             ("version", "Version:", self.combo_version),
+            ("fallback", "", self.lbl_fallback),
             ("notes", "Release notes:", self.lbl_notes),
         ]):
             cap = QLabel(tr("Updates", caption))
@@ -554,6 +618,15 @@ class Updates(BasicEditor):
                 return fw
         return None
 
+    def _fallback_version(self):
+        """The version to go back to if v5.13 gives trouble, or None: not a v5.13 board, or no older one."""
+        if not self.board or _version_key(self.board["latest"])[:2] != (5, 13):
+            return None
+        for fw in self.board["firmware"]:
+            if not fw["beta"] and _version_key(fw["version"])[:2] < (5, 13):
+                return fw["version"]
+        return None
+
     def _selected_firmware(self):
         if not self.board:
             return None
@@ -611,9 +684,19 @@ class Updates(BasicEditor):
         for key in ("choose", "hint"):
             for w in self.rows[key]:
                 w.setVisible(self._manual())
+        for w in self.rows["trackpad"]:
+            w.setVisible(self._manual() or self.board["family"] == "SoflePLUS2")
         for key in ("version", "notes"):
             for w in self.rows[key]:
                 w.setVisible(self.board is not None)
+        older = self._fallback_version()
+        for w in self.rows["fallback"]:
+            w.setVisible(older is not None)
+        if older is not None:
+            self.lbl_fallback.setText(tr("Updates", "v{} has fancier RGB lighting. If it is not stable on your "
+                                                    "keyboard, go back to v{}: choose it in the list above. After "
+                                                    "going back, pick an RGB effect again if the lights stay off.")
+                                      .format(self.board["latest"], older))
         self.btn_update.setEnabled(self.board is not None)
         self.btn_download.setEnabled(self.board is not None)
         mirror_board = self.auto_board or self.board
@@ -654,12 +737,14 @@ class Updates(BasicEditor):
 
     def _mirror_col(self):
         board = self.auto_board or self.board
-        return _MIRROR_COLUMN.get(board["family"], 0) if board else 0
+        return _MIRROR_COLUMN.get((board["family"], board["batch"]), 0) if board else 0
 
     def _on_mirror(self):
         if self.keyboard is None:
             return
-        self._dialog = MirrorFixDialog(self.keyboard, self.product, self._mirror_col())
+        board = self.auto_board or self.board
+        self._dialog = MirrorFixDialog(self.keyboard, self.product, self._mirror_col(),
+                                       corne=bool(board) and board["family"] == "CornePLUS2")
         _show_modal(self._dialog)
 
     def _on_update_now(self):

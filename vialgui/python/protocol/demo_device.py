@@ -17,7 +17,7 @@ from protocol.constants import CMD_VIA_SET_KEYBOARD_VALUE, CMD_VIA_GET_KEYBOARD_
     VIALRGB_SET_MODE, VIALRGB_SET_TRACKPAD_SETTINGS, VIALRGB_SET_TRACKPAD_LAYERS, VIALRGB_SET_POWER_SETTINGS, \
     VIALRGB_SET_OLED_CONFIG, CMD_VIA_DYNAMIC_KEYMAP_RESET, VIALRGB_GET_OLED_SETTINGS, VIALRGB_SET_OLED_SETTINGS, \
     VIALRGB_OLED_SETTINGS_MAGIC, VIALRGB_OLED_SETTINGS_VERSION, VIALRGB_OLED_SETTINGS_SIZE, OLED_SETTINGS_DEFAULTS, \
-    OLED_BLOCK_ROWS
+    OLED_BLOCK_ROWS, VIALRGB_XCMKB_LIGHTING, VIALRGB_XCMKB_LIGHTING_MAGIC, VIALRGB_XCMKB_LIGHTING_VERSION
 from util import MSG_LEN
 
 # VialRGB settings whose GET answer is [0x08, sub-id] + the arguments of the last SET
@@ -134,6 +134,11 @@ class DemoDevice:
                 req = self._oled_settings_req()
                 head = self.answers[req][:6]
                 self.answers[req] = head + msg[3:3 + VIALRGB_OLED_SETTINGS_SIZE]
+            elif sub == VIALRGB_XCMKB_LIGHTING and msg[2] == VIALRGB_XCMKB_LIGHTING_VERSION:
+                req = _key(bytes([CMD_VIA_LIGHTING_GET_VALUE, VIALRGB_XCMKB_LIGHTING]))
+                answer = self.answers.get(req, b"")
+                if len(answer) > 6 and answer[2] == VIALRGB_XCMKB_LIGHTING_MAGIC:
+                    self.answers[req] = answer[:4] + msg[3:4] + answer[5:6] + msg[4:5]
             elif sub == VIALRGB_SET_OLED_CONFIG:
                 self.answers[_key(bytes([CMD_VIA_LIGHTING_GET_VALUE]) + msg[1:3])] = \
                     bytes([CMD_VIA_LIGHTING_GET_VALUE]) + msg[1:8]
