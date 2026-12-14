@@ -77,7 +77,18 @@ def main(app, demo=None):
 
     # Not sure of the best way to do this.
     global window
-    window = MainWindow(app)
+    try:
+        window = MainWindow(app)
+    except Exception as e:
+        traceback.print_exc()
+        if sys.platform == "emscripten":
+            import vialglue
+            vialglue.fatal_error(
+                "Failed to connect to the keyboard ({}). Close any other Vial tabs or apps, "
+                "unplug and replug the keyboard, then reload this page.".format(e)
+            )
+            return
+        raise
     window.show()
 
     app.processEvents()

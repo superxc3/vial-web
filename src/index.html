@@ -213,15 +213,33 @@ body {
     Module.canvas = document.getElementById("canvas");
     Module.qtCanvasElements = [Module.canvas];
 
+    var g_read_timeout = null;
+    var g_waiting_reply = false;
+
     function read_timeout() {
+        g_read_timeout = null;
+        g_waiting_reply = false;
         console.log("device read timed out!");
         _vialglue_set_response_error();
     }
 
     function my_onmessage(e) {
         if (e.data.cmd == "write_device") {
-            g_device.sendReport(0, new Uint8Array(e.data.data));
-            g_read_timeout = setTimeout(read_timeout, 500);
+            if (g_read_timeout !== null) {
+                clearTimeout(g_read_timeout);
+            }
+            g_waiting_reply = true;
+            // 1 s: a split half busy with trackpad/OLED work can be slow to answer
+            g_read_timeout = setTimeout(read_timeout, 1000);
+            g_device.sendReport(0, new Uint8Array(e.data.data)).catch(function(err) {
+                console.error("device write failed:", err);
+                if (g_waiting_reply) {
+                    g_waiting_reply = false;
+                    clearTimeout(g_read_timeout);
+                    g_read_timeout = null;
+                    _vialglue_set_response_error();
+                }
+            });
         } else if (e.data.cmd == "unlock_start") {
             var u8 = new Uint8Array(e.data.data);
             var blob = new Blob([u8], {'type': 'image/png'});
@@ -258,7 +276,11 @@ body {
         } else if (e.data.cmd == "save_layout") {
             saveLayout(e.data.layout);
         } else if (e.data.cmd == "fatal_error") {
-            alert(e.data.msg);
+            if (typeof g_animation !== "undefined") {
+                clearInterval(g_animation);
+            }
+            document.getElementById("startup").style.display = "";
+            show_error(e.data.msg);
         } else if (e.data.cmd == "fs_sync") {
             persistAppData();
         } else if (e.data.cmd == "open_url") {
@@ -599,7 +621,12 @@ body {
         btn.value = "Connecting to the device...";
         await devices[0].open();
         devices[0].oninputreport = function(ev) {
+            if (!g_waiting_reply) {
+                return;
+            }
+            g_waiting_reply = false;
             clearTimeout(g_read_timeout);
+            g_read_timeout = null;
             var ptr = _malloc(32);
             for (var i = 0; i < 32; ++i) {
                 setValue(ptr + i, ev.data.getUint8(i), "i8");
@@ -648,7 +675,7 @@ body {
         document.getElementById("startup_btn").style.display = "none";
         document.getElementById("demo_btn").style.display = "none";
         document.getElementById("error").style.display = "";
-        document.getElementById("error_msg").innerHTML = e;
+        document.getElementById("error_msg").textContent = e;
     }
 
     if (!("hid" in navigator)) {

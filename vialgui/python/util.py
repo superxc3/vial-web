@@ -62,6 +62,12 @@ def hid_send(dev, msg, retries=1):
             data = bytes(dev.read(MSG_LEN, timeout_ms=500))
             if not data:
                 continue
+            # VIA commands echo their id in byte 0 (or 0xFF = id_unhandled, which old firmware sends for
+            # features it lacks). Anything else is a late reply to an earlier request: drop it and resend.
+            # Vial commands (0xFE) put payload in byte 0, so they can't be checked this way.
+            if msg[0] != 0xFE and data[0] not in (msg[0], 0xFF):   # 0xFE = CMD_VIA_VIAL_PREFIX
+                data = b""
+                continue
         except OSError:
             continue
         break
