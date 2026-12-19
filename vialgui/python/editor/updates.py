@@ -24,6 +24,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLa
                              QPushButton, QComboBox, QScrollArea, QFrame, QSizePolicy, QToolButton)
 
 from editor.basic_editor import BasicEditor
+from editor.board_picture import BoardPicture, has_picture
 from util import tr, persist_app_data
 from vial_device import VialKeyboard
 
@@ -69,26 +70,26 @@ _GREEN = "#3cb371"
 _BATCH_HINT = ("“Batch” is the PCB generation of your keyboard (see your order or the XCMKB docs), "
                "not the firmware version. Not sure which SoflePLUS version you have? Check your batch in the "
                "<a href=\"{url}\">firmware changelog</a>. CornePLUS2: choose “2025, no disc” if your keyboard "
-               "has no spinning disc, “current, with disc” if it has one; “North” is only for the Integrated case.")
+               "has no spinning disc.")
 
 _FALLBACK_CHANGELOG = "https://xcmkb-docs.gitbook.io/doc/firmware-changelog"
 
-_OVERRIDE_NOTE = ("Your keyboard reports “{product}”, but you chose “{board}”. Update now will replace the "
-                  "firmware with the version you select. If a flash goes wrong it is always recoverable: double-press "
+_OVERRIDE_NOTE = ("Your keyboard reports “{product}”, but you chose “{board}”. The button below replaces the "
+                  "firmware with that board's version. If a flash goes wrong it is always recoverable: double-press "
                   "the reset button and write the correct file to the RPI-RP2 drive.")
 
 _STEPS = """Both halves must run the same version. Update one half, then the other.
 
-1.  Click Update now and confirm that your layout (.vil) is saved. The half with the USB cable restarts into update mode by itself (LED blinking, a drive named RPI-RP2 appears).
+1.  Click the blue Update button and confirm that your layout (.vil) is saved. The half with the USB cable restarts into update mode by itself (LED blinking, a drive named RPI-RP2 appears).
 2.  Choose Write to RPI-RP2 drive: in the folder dialog select the drive named RPI-RP2 itself and click Select Folder (the firmware is already loaded, no driver needed). Or use Select keyboard (USB). The half restarts by itself when the write is done.
 3.  Unplug the USB cable and plug it directly into the OTHER half (the cable between the halves does not carry the update). Click Reload page, press Start Vial, and repeat steps 1 and 2 on this tab.
 4.  Finish: plug back into the half you normally use, reload, press Start Vial and load your .vil if needed.
 
 If a half does not go into update mode by itself: unplug the cable, hold its top outer corner key (left half: `, right half: -) and plug the cable back in while holding it. On SoflePLUS2 v5.11b or newer the 3 top corner keys (` 1 2 or - 0 9) work too. Or double-press the reset button on the bottom of that half, about half a second apart.
 
-Keys mirrored after an update (pressing Q types P)? Use Keymap mirrored?.
+Keys mirrored after an update (pressing Q types P)? Open More options → Keys mirrored?.
 
-Without WebUSB (or if the update dialog cannot see the keyboard): Download .uf2, put the half into update mode by hand as above and copy the .uf2 onto the RPI-RP2 drive that appears."""
+Without WebUSB (or if the update dialog cannot see the keyboard): More options → Download file, put the half into update mode by hand as above and copy the .uf2 onto the RPI-RP2 drive that appears."""
 
 
 def _version_key(version):
@@ -135,11 +136,13 @@ def _show_modal(dialog):
     dialog.show()
 
 
-def _centered_scroll(inner_layout):
-    """Same framing as the Trackpad/OLED tabs: natural width, centred, scrollable."""
+def _centered_scroll(inner_layout, width=None):
+    """Same framing as the Trackpad/OLED tabs: natural (or fixed) width, centred, scrollable."""
     content = QWidget()
     content.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Maximum)
     content.setLayout(inner_layout)
+    if width:
+        content.setFixedWidth(width)
     outer = QVBoxLayout()
     outer.addWidget(content)
     outer.setAlignment(content, Qt.AlignHCenter)
@@ -447,6 +450,90 @@ class MirrorFixDialog(QDialog):
         super().closeEvent(ev)
 
 
+_WIDTH = 520                 # the tab's column, in px
+_BLUE = "#0071e3"            # only the Update button and the chosen board card use it
+_BTN_BLUE = ("QPushButton { background: %s; color: white; border: none; border-radius: 22px; min-height: 44px; "
+             "font-size: 15px; font-weight: bold; padding: 0 24px; } "
+             "QPushButton:hover { background: #0077ed; } QPushButton:pressed { background: #0062c4; }") % _BLUE
+_BTN_QUIET = ("QPushButton { background: transparent; border: 1px solid rgba(128, 128, 128, 0.6); border-radius: 22px; "
+              "min-height: 44px; font-size: 15px; padding: 0 24px; } "
+              "QPushButton:hover { background: rgba(128, 128, 128, 0.12); } "
+              "QPushButton:disabled { color: rgba(128, 128, 128, 0.9); border-color: rgba(128, 128, 128, 0.3); }")
+_CARD = "QFrame#{0} {{ border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 12px; }}"
+
+
+def _card(name):
+    frame = QFrame()
+    frame.setObjectName(name)
+    frame.setStyleSheet(_CARD.format(name))
+    return frame
+
+
+def _badge(text, small=False):
+    """The board's note (North: "Integrated-plate 3D case frame only"), amber like the flash tool's."""
+    lbl = QLabel(text)
+    lbl.setStyleSheet("background: {}; color: #1e1e1e; border-radius: {}px; padding: {}; font-weight: {}; "
+                      "font-size: {}px".format(_AMBER, 7 if small else 9, "1px 8px" if small else "2px 10px",
+                                               "normal" if small else "bold", 11 if small else 12))
+    lbl.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
+    return lbl
+
+
+def _title(board):
+    """(name, smaller line under it). Drawn boards get the short name the client knows from the box."""
+    if not has_picture(board):
+        return board["name"], ""
+    if board["family"] == "CornePLUS2":
+        return "CornePLUS2 (disc)" + (" North" if board.get("north") else ""), board["trackpad"]
+    pad = "TPS65 Horizontal" if board["horizontal"] else board["trackpad"]
+    return "SoflePLUS2 " + pad, board["batch_label"]
+
+
+def _summary(fw):
+    """One line for "What's new": the manifest summary, else the first line of the notes."""
+    if not fw:
+        return ""
+    text = fw.get("summary") or ""
+    if not text and fw.get("notes"):
+        text = fw["notes"].strip().splitlines()[0].lstrip("-* ").strip()
+    return text
+
+
+class _BoardCard(QPushButton):
+    """A picture card under "Which keyboard do you have?"."""
+
+    STYLE = ("QPushButton { border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 12px; background: transparent; } "
+             "QPushButton:hover { background: rgba(128, 128, 128, 0.10); } "
+             "QPushButton:checked { border: 2px solid %s; }") % _BLUE
+
+    def __init__(self, board, width, parent=None):
+        super().__init__(parent)
+        self.board = board
+        self.setCheckable(True)
+        self.setStyleSheet(self.STYLE)
+        self.setCursor(Qt.PointingHandCursor)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 12, 12, 10)
+        lay.setSpacing(3)
+        pic = BoardPicture(width - 24)
+        pic.set_board(board)
+        lay.addWidget(pic)
+        name, sub = _title(board)
+        for text, css in ((name, "font-weight: bold"), (sub, _MUTED)):
+            if text:
+                lbl = QLabel(text)
+                lbl.setStyleSheet(css + "; border: none; background: transparent")
+                lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
+                lay.addWidget(lbl)
+        if board.get("note"):
+            badge = _badge(board["note"], small=True)
+            badge.setAttribute(Qt.WA_TransparentForMouseEvents)
+            lay.addWidget(badge, 0, Qt.AlignLeft)
+        lay.addStretch()
+        self.setFixedWidth(width)
+        self.setMinimumHeight(lay.sizeHint().height())
+
+
 class Updates(BasicEditor):
 
     def __init__(self, appctx):
@@ -457,7 +544,7 @@ class Updates(BasicEditor):
         self.product = ""
         self.board = None        # manifest board the keyboard was matched (or chosen) to
         self.entry = None        # manifest firmware entry of the running version, if catalogued
-        self.detected = False    # board came from the product string, not from the combo box
+        self.detected = False    # board came from the product string, not from the chooser
         self.override = False    # client asked to choose the board themselves (wrong-version troubleshooting)
         self.auto_board = None   # what the product string matched, kept while overriding
         self.auto_entry = None
@@ -466,91 +553,144 @@ class Updates(BasicEditor):
 
         inner = QVBoxLayout()
         inner.setContentsMargins(4, 4, 4, 4)
-        inner.setSpacing(10)
+        inner.setSpacing(12)
 
-        # 1. what matters first: the status and the one main action
-        head = QHBoxLayout()
-        head.setSpacing(16)
-        self.lbl_status = _wrapped(bold=True)
-        self.lbl_status.setMinimumWidth(420)
-        head.addWidget(self.lbl_status, 1)
-        self.btn_update = _primary(QPushButton(tr("Updates", "Update now")))
+        # 1. Your keyboard: picture, name, status and the one main action
+        card = _card("kbCard")
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(16, 12, 16, 16)
+        lay.setSpacing(6)
+        lay.addWidget(_wrapped(tr("Updates", "Your keyboard"), style=_MUTED + "; font-size: 12px"))
+        self.picture = BoardPicture(_WIDTH - 50)
+        lay.addWidget(self.picture, 0, Qt.AlignHCenter)
+        name_row = QHBoxLayout()
+        name_row.setSpacing(8)
+        self.lbl_name = QLabel()
+        self.lbl_name.setStyleSheet("font-weight: bold; font-size: 16px")
+        name_row.addWidget(self.lbl_name)
+        self.lbl_note = _badge("")
+        name_row.addWidget(self.lbl_note)
+        name_row.addStretch()
+        lay.addLayout(name_row)
+        self.lbl_sub = _wrapped(style=_MUTED)
+        lay.addWidget(self.lbl_sub)
+        self.lbl_status = _wrapped()
+        lay.addWidget(self.lbl_status)
+        lay.addSpacing(4)
+        self.btn_update = QPushButton()
+        self.btn_update.setCursor(Qt.PointingHandCursor)
         self.btn_update.setToolTip(tr("Updates", "Writes the selected version to the keyboard from this page "
                                                  "(Chrome/Edge)."))
         self.btn_update.clicked.connect(self._on_update_now)
-        head.addWidget(self.btn_update, 0, Qt.AlignTop)
-        inner.addLayout(head)
-        self.lbl_sub = _wrapped(style=_MUTED)
-        inner.addWidget(self.lbl_sub)
+        lay.addWidget(self.btn_update)
         self.lbl_mirror_done = _wrapped(style="color: " + _GREEN)
-        inner.addWidget(self.lbl_mirror_done)
+        lay.addWidget(self.lbl_mirror_done)
+        inner.addWidget(card)
 
-        line = QFrame()
-        line.setFrameShape(QFrame.HLine)
-        line.setFrameShadow(QFrame.Sunken)
-        inner.addWidget(line)
+        # 2. What's new: one line
+        self.news = _card("newsCard")
+        lay = QVBoxLayout(self.news)
+        lay.setContentsMargins(16, 10, 16, 12)
+        lay.setSpacing(2)
+        self.lbl_news_title = _wrapped(bold=True)
+        lay.addWidget(self.lbl_news_title)
+        self.lbl_news = _wrapped()
+        lay.addWidget(self.lbl_news)
+        inner.addWidget(self.news)
 
-        # 2. details
-        info = QGridLayout()
-        info.setHorizontalSpacing(16)
-        info.setVerticalSpacing(6)
-        info.setColumnMinimumWidth(1, 420)
-        self.lbl_notes = _wrapped()
-        self.lbl_fallback = _wrapped()
-        self.combo_board = QComboBox()
+        # 3. How it works: three tiles
+        self.how = QWidget()
+        how = QVBoxLayout(self.how)
+        how.setContentsMargins(0, 0, 0, 0)
+        how.setSpacing(6)
+        how.addWidget(_wrapped(tr("Updates", "How it works — both halves need the same version"), bold=True))
+        tiles = QHBoxLayout()
+        tiles.setSpacing(8)
+        for n, text in enumerate([tr("Updates", "Save your layout"),
+                                  tr("Updates", "Update the half with the cable"),
+                                  tr("Updates", "Move the cable, update the other half")], 1):
+            tile = _card("tile{}".format(n))
+            t = QHBoxLayout(tile)
+            t.setContentsMargins(10, 8, 10, 8)
+            t.setSpacing(8)
+            num = QLabel(str(n))
+            num.setFixedSize(22, 22)
+            num.setAlignment(Qt.AlignCenter)
+            num.setStyleSheet("background: rgba(128, 128, 128, 0.25); border-radius: 11px; font-weight: bold")
+            t.addWidget(num, 0, Qt.AlignTop)
+            t.addWidget(_wrapped(text), 1)
+            tiles.addWidget(tile, 1)
+        how.addLayout(tiles)
+        inner.addWidget(self.how)
+
+        # 4. Which keyboard do you have? (not recognised, or "Not your keyboard?")
+        self.chooser = QWidget()
+        ch = QVBoxLayout(self.chooser)
+        ch.setContentsMargins(0, 6, 0, 0)
+        ch.setSpacing(8)
+        ch.addWidget(_wrapped(tr("Updates", "Which keyboard do you have?"), bold=True, style="font-size: 15px"))
+        grid = QGridLayout()
+        grid.setSpacing(12)
+        self.cards = []
+        card_w = (_WIDTH - 20) // 2
         for b in self.boards:
-            self.combo_board.addItem(b["name"], b["id"])
-        self.combo_board.currentIndexChanged.connect(self._on_board_chosen)
-        self.combo_version = QComboBox()
-        self.combo_version.currentIndexChanged.connect(lambda _: self._show_notes())
+            if has_picture(b):
+                c = _BoardCard(b, card_w)
+                c.clicked.connect(lambda _checked, board=b: self._choose(board))
+                grid.addWidget(c, len(self.cards) // 2, len(self.cards) % 2, Qt.AlignTop)
+                self.cards.append(c)
+        ch.addLayout(grid)
+        older = [b for b in self.boards if not has_picture(b)]
+        ch.addWidget(_wrapped(tr("Updates", "Older keyboards and batches"), bold=True))
+        self.combo_older = QComboBox()
+        self.combo_older.addItem(tr("Updates", "Choose…"), None)
+        for b in older:
+            self.combo_older.addItem(b["name"], b["id"])
+        self.combo_older.currentIndexChanged.connect(self._on_older_chosen)
+        ch.addWidget(self.combo_older)
         self.lbl_hint = _wrapped(style=_MUTED)
         self.lbl_hint.setTextFormat(Qt.RichText)
         self.lbl_hint.setTextInteractionFlags(Qt.TextBrowserInteraction)
         self.lbl_hint.setText(tr("Updates", _BATCH_HINT).format(url=html.escape(self._changelog_url(), quote=True)))
         self.lbl_hint.linkActivated.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
-        self.rows = {}
-        for r, (key, caption, widget) in enumerate([
-            ("choose", "Choose your board:", self.combo_board),
-            ("hint", "", self.lbl_hint),
-            ("trackpad", "SoflePLUS2 trackpad:", _trackpad_guide()),
-            ("version", "Version:", self.combo_version),
-            ("fallback", "", self.lbl_fallback),
-            ("notes", "Release notes:", self.lbl_notes),
-        ]):
-            cap = QLabel(tr("Updates", caption))
-            cap.setAlignment(Qt.AlignRight | Qt.AlignTop)
-            info.addWidget(cap, r, 0)
-            info.addWidget(widget, r, 1)
-            self.rows[key] = (cap, widget)
-        inner.addLayout(info)
+        ch.addWidget(self.lbl_hint)
+        ch.addWidget(_wrapped(tr("Updates", "SoflePLUS2 trackpads:"), style=_MUTED))
+        ch.addWidget(_trackpad_guide())
+        inner.addWidget(self.chooser)
 
-        # 3. secondary actions
-        buttons = QHBoxLayout()
-        self.btn_download = QPushButton(tr("Updates", "Download .uf2"))
-        self.btn_download.clicked.connect(self._on_download)
-        self.btn_changelog = QPushButton(tr("Updates", "View changelog"))
-        self.btn_changelog.clicked.connect(self._on_changelog)
-        self.btn_mirror = QPushButton(tr("Updates", "Keymap mirrored?"))
-        self.btn_mirror.setToolTip(tr("Updates", "Keys come out mirrored after an update "
-                                                 "(pressing Q types P)? Fix it here."))
-        self.btn_mirror.clicked.connect(self._on_mirror)
-        self.btn_troubleshoot = QPushButton()
-        self.btn_troubleshoot.clicked.connect(self._on_troubleshoot)
-        for b in (self.btn_download, self.btn_changelog, self.btn_mirror, self.btn_troubleshoot):
-            buttons.addWidget(b)
-        buttons.addStretch()
-        inner.addLayout(buttons)
+        # 5. More options, folded away: plain text links, so nothing competes with the Update button
+        self.btn_more = QToolButton()
+        self.btn_more.setText(tr("Updates", "More options"))
+        self.btn_more.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.btn_more.setArrowType(Qt.RightArrow)
+        self.btn_more.setCheckable(True)
+        self.btn_more.setAutoRaise(True)
+        self.btn_more.toggled.connect(self._on_more_toggled)
+        inner.addWidget(self.btn_more)
+        self.lbl_links = QLabel()
+        self.lbl_links.setWordWrap(True)
+        self.lbl_links.setTextFormat(Qt.RichText)
+        self.lbl_links.setTextInteractionFlags(Qt.LinksAccessibleByMouse | Qt.LinksAccessibleByKeyboard)
+        self.lbl_links.setContentsMargins(20, 0, 0, 0)
+        self.lbl_links.linkActivated.connect(self._on_link)
+        self.lbl_links.hide()
+        inner.addWidget(self.lbl_links)
 
-        # 4. the long instructions, folded away
-        self.btn_steps = QToolButton()
-        self.btn_steps.setText(tr("Updates", "How to update (both halves, step by step)"))
-        self.btn_steps.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
-        self.btn_steps.setArrowType(Qt.RightArrow)
-        self.btn_steps.setCheckable(True)
-        self.btn_steps.setAutoRaise(True)
-        self.btn_steps.toggled.connect(self._on_steps_toggled)
-        inner.addWidget(self.btn_steps)
-        self.lbl_steps = _wrapped(tr("Updates", _STEPS))
+        self.versions = QWidget()       # "Other versions"
+        v = QVBoxLayout(self.versions)
+        v.setContentsMargins(20, 0, 0, 0)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr("Updates", "Version:")))
+        self.combo_version = QComboBox()
+        self.combo_version.currentIndexChanged.connect(lambda _: self._show_selected())
+        row.addWidget(self.combo_version, 1)
+        v.addLayout(row)
+        self.lbl_fallback = _wrapped()
+        v.addWidget(self.lbl_fallback)
+        self.versions.hide()
+        inner.addWidget(self.versions)
+
+        self.lbl_steps = _wrapped(tr("Updates", _STEPS))     # "Step-by-step help"
         self.lbl_steps.setContentsMargins(20, 0, 0, 0)
         self.lbl_steps.hide()
         inner.addWidget(self.lbl_steps)
@@ -558,7 +698,7 @@ class Updates(BasicEditor):
         inner.addWidget(_wrapped(tr("Updates", "Firmware updates are in beta. Please report anything odd to XCMKB."),
                                  style=_MUTED + "; font-size: 11px"))
 
-        self.addWidget(_centered_scroll(inner))
+        self.addWidget(_centered_scroll(inner, _WIDTH))
 
     @staticmethod
     def _load_manifest(appctx):
@@ -579,7 +719,7 @@ class Updates(BasicEditor):
         return (self.manifest or {}).get("changelog_url") or _FALLBACK_CHANGELOG
 
     def _manual(self):
-        """The board list is shown: detection failed, or the client is troubleshooting a wrong version."""
+        """The chooser is shown: detection failed, or the client is troubleshooting a wrong version."""
         return not self.detected or self.override
 
     @property
@@ -637,11 +777,50 @@ class Updates(BasicEditor):
     def _set_status(self, kind, text):
         glyph, colour = _STATUS_STYLES[kind]
         self.lbl_status.setText(glyph + "  " + text)
-        self.lbl_status.setStyleSheet("font-weight: bold; font-size: 15px" + ("; color: " + colour if colour else ""))
+        self.lbl_status.setStyleSheet("font-size: 14px" + ("; color: " + colour if colour else ""))
 
-    def _show_notes(self):
+    def _show_selected(self):
+        """The Update button and "What's new" follow the version chosen under Other versions."""
         fw = self._selected_firmware()
-        self.lbl_notes.setText((fw or {}).get("notes") or "-")
+        running = self._running_version()
+        if not fw:
+            self.btn_update.setText(tr("Updates", "Choose your keyboard first"))
+            self.btn_update.setStyleSheet(_BTN_QUIET)
+            self.btn_update.setEnabled(False)
+            self.news.hide()
+            return
+        version = fw["version"]
+        self.btn_update.setEnabled(True)
+        if self.entry is not None and running == version:
+            # nothing to do: a quiet button, so blue always means "something to do"
+            text, style = tr("Updates", "Install v{} again"), _BTN_QUIET
+        elif version == self.board["latest"]:
+            text, style = tr("Updates", "Update to v{}"), _BTN_BLUE
+        else:
+            text, style = tr("Updates", "Install v{}"), _BTN_QUIET
+        self.btn_update.setText(text.format(version))
+        self.btn_update.setStyleSheet(style)
+        summary = _summary(fw)
+        self.news.setVisible(bool(summary))
+        self.lbl_news_title.setText(tr("Updates", "What's new in v{}").format(version))
+        self.lbl_news.setText(summary)
+
+    def _links(self):
+        """The More options row, as text links: (action, label) for what applies now."""
+        links = []
+        if self.auto_board is not None:
+            links.append(("board", tr("Updates", "Use the detected keyboard") if self.override
+                          else tr("Updates", "Not your keyboard?")))
+        if self.board is not None:
+            links.append(("versions", tr("Updates", "Other versions")))
+            links.append(("download", tr("Updates", "Download file")))
+        links.append(("changelog", tr("Updates", "Changelog")))
+        mirror_board = self.auto_board or self.board
+        if bool(mirror_board) and mirror_board["family"] in _MIRROR_FAMILIES and self.keyboard is not None \
+                and MirrorFix.positions(self.keyboard, self._mirror_col()) is not None:
+            links.append(("mirror", tr("Updates", "Keys mirrored?")))
+        links.append(("steps", tr("Updates", "Step-by-step help")))
+        return links
 
     def _refresh(self):
         self.update_available = False
@@ -668,73 +847,95 @@ class Updates(BasicEditor):
                 self._set_status("ok", tr("Updates", "Up to date (v{})").format(running))
             elif self.entry:
                 self.update_available = True
-                self._set_status("update", tr("Updates", "Update available: v{} → v{}").format(running, latest))
+                self._set_status("update", tr("Updates", "A new version is ready: v{} → v{}").format(running, latest))
             elif running:
                 self.update_available = True
-                self._set_status("update", tr("Updates", "Update available: v{} (your v{} is not in the "
-                                                        "catalogue)").format(latest, running))
+                self._set_status("update", tr("Updates", "A new version is ready: v{} (yours, v{}, is not in "
+                                                        "the list)").format(latest, running))
             else:
-                self._set_status("info", tr("Updates", "Latest for this board is v{}").format(latest))
-            how = tr("Updates", "chosen by you") if self._manual() else tr("Updates", "detected")
-            self.lbl_sub.setText("{} · {} · {}".format(self.board["name"], how, reports))
+                self._set_status("info", tr("Updates", "Latest version: v{}").format(latest))
+            name, sub = _title(self.board)
+            how = tr("Updates", "Chosen by you") if self._manual() else tr("Updates", "Detected")
+            self.lbl_name.setText(name)
+            self.lbl_sub.setText(" · ".join(x for x in (sub, how, reports) if x))
         else:
-            self._set_status("unknown", tr("Updates", "Your board could not be identified from this firmware "
-                                                    "(automatic detection needs v5.10 or newer). Choose it from the list."))
+            self._set_status("unknown", tr("Updates", "This keyboard could not be recognised from its firmware "
+                                                    "(that needs v5.10 or newer). Choose it below."))
+            self.lbl_name.setText(tr("Updates", "Not recognised"))
             self.lbl_sub.setText(reports[:1].upper() + reports[1:])
         self.combo_version.blockSignals(False)
 
-        for key in ("choose", "hint"):
-            for w in self.rows[key]:
-                w.setVisible(self._manual())
-        for w in self.rows["trackpad"]:
-            w.setVisible(self._manual() or self.board["family"] == "SoflePLUS2")
-        for key in ("version", "notes"):
-            for w in self.rows[key]:
-                w.setVisible(self.board is not None)
+        self.picture.set_board(self.board)
+        note = (self.board or {}).get("note", "")
+        self.lbl_note.setText(note)
+        self.lbl_note.setVisible(bool(note))
+        self.how.setVisible(self.board is not None)
+
+        self.chooser.setVisible(self._manual())
+        for c in self.cards:
+            c.setChecked(c.board is self.board)
+        self.combo_older.blockSignals(True)
+        self.combo_older.setCurrentIndex(max(0, self.combo_older.findData((self.board or {}).get("id"))))
+        self.combo_older.blockSignals(False)
+
         older = self._fallback_version()
-        for w in self.rows["fallback"]:
-            w.setVisible(older is not None)
+        self.lbl_fallback.setVisible(older is not None)
         if older is not None:
             self.lbl_fallback.setText(tr("Updates", "v{} has fancier RGB lighting. If it is not stable on your "
                                                     "keyboard, go back to v{}: choose it in the list above. After "
                                                     "going back, pick an RGB effect again if the lights stay off.")
                                       .format(self.board["latest"], older))
-        self.btn_update.setEnabled(self.board is not None)
-        self.btn_download.setEnabled(self.board is not None)
-        mirror_board = self.auto_board or self.board
-        self.btn_mirror.setVisible(bool(mirror_board) and mirror_board["family"] in _MIRROR_FAMILIES
-                                   and self.keyboard is not None
-                                   and MirrorFix.positions(self.keyboard, self._mirror_col()) is not None)
+        if self.board is None:
+            self.versions.hide()
+
         self.lbl_mirror_done.setVisible(self.mirror_restored)
         self.lbl_mirror_done.setText(tr("Updates", "✓ Mirror fix done: keys A and B are back to normal. Still "
-                                                   "mirrored? Run Keymap mirrored? again."))
-        self.btn_troubleshoot.setVisible(self.auto_board is not None)
-        self.btn_troubleshoot.setText(tr("Updates", "Use detected board") if self.override
-                                      else tr("Updates", "Wrong version?"))
-        self.btn_troubleshoot.setToolTip(tr("Updates", "Flashed the wrong variant? Choose your board yourself "
-                                                       "and flash the correct firmware."))
-        self._show_notes()
+                                                   "mirrored? Use Keys mirrored? under More options again."))
+        self.lbl_links.setText("&nbsp;&nbsp;·&nbsp;&nbsp;".join(
+            '<a href="{}">{}</a>'.format(action, html.escape(label)) for action, label in self._links()))
+        self._show_selected()
 
     # ---- slots ----
 
-    def _on_steps_toggled(self, shown):
-        self.btn_steps.setArrowType(Qt.DownArrow if shown else Qt.RightArrow)
-        self.lbl_steps.setVisible(shown)
+    def _on_more_toggled(self, shown):
+        self.btn_more.setArrowType(Qt.DownArrow if shown else Qt.RightArrow)
+        self.lbl_links.setVisible(shown)
+        if not shown:
+            self.versions.hide()
+            self.lbl_steps.hide()
 
-    def _on_board_chosen(self, index):
-        if index < 0 or not self._manual():
+    def _on_link(self, action):
+        if action == "board":
+            self._on_troubleshoot()
+        elif action == "versions":
+            self.versions.setVisible(not self.versions.isVisible())
+        elif action == "download":
+            self._on_download()
+        elif action == "changelog":
+            self._on_changelog()
+        elif action == "mirror":
+            self._on_mirror()
+        elif action == "steps":
+            self.lbl_steps.setVisible(not self.lbl_steps.isVisible())
+
+    def _choose(self, board):
+        if not self._manual():
             return
-        self.board = self.boards[index]
-        self.entry = self.auto_entry if self.board is self.auto_board else None
+        self.board = board
+        self.entry = self.auto_entry if board is self.auto_board else None
         self._refresh()
+
+    def _on_older_chosen(self, index):
+        board_id = self.combo_older.itemData(index)
+        for b in self.boards:
+            if b["id"] == board_id:
+                self._choose(b)
+                return
 
     def _on_troubleshoot(self):
         self.override = not self.override
         if not self.override:
             self.board, self.entry = self.auto_board, self.auto_entry
-        self.combo_board.blockSignals(True)
-        self.combo_board.setCurrentIndex(self.boards.index(self.board) if self.board else -1)
-        self.combo_board.blockSignals(False)
         self._refresh()
 
     def _mirror_col(self):
@@ -814,7 +1015,4 @@ class Updates(BasicEditor):
         self.auto_board, self.auto_entry = self.board, self.entry
         self.override = False
         self.detected = self.board is not None
-        self.combo_board.blockSignals(True)
-        self.combo_board.setCurrentIndex(self.boards.index(self.board) if self.detected else -1)
-        self.combo_board.blockSignals(False)
         self._refresh()

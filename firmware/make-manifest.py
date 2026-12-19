@@ -9,7 +9,9 @@ web app will see. The naming rule is:
 
 Release notes come from a sidecar text file next to the UF2 with the same stem
 (`xcmkb_sofleplus2_tps65-510h.md` or `.txt`); without one, a `notes` value already in
-manifest.json is kept. `date` is kept too; everything else is derived. A board's `latest`
+manifest.json is kept. `summary` is the one line the Updates tab shows under "What's new":
+from `<stem>.summary.txt` if present, else the value already in manifest.json (edit it there).
+`date` is kept too; everything else is derived. A board's `latest`
 is its highest non-beta version unless the existing entry carries `"latest_override"`.
 Only this directory is scanned: park old files in `archive/` to drop them from the list.
 
@@ -65,6 +67,11 @@ BATCHES = {
     # the 2025 PCB has no disc and the split TX on GP8; the product string says "(2025)"
     ("CornePLUS2", "2025"): ("corneplus2", 11, "CornePLUS2 (2025, no disc)"),
     ("CornePLUS2", ""): ("corneplus2", 12, "CornePLUS2 (current, with disc)"),
+}
+
+# Short badge shown with a board in the Updates tab (and on its picture), by board id.
+NOTES = {
+    "corneplus2/tps43n": "Integrated-plate 3D case frame only",
 }
 
 
@@ -143,7 +150,7 @@ def main():
         # neither case is ever offered the other one's file.
         variant = ("h" if p["horizontal"] else "") + ("n" if p["north"] else "")
         board_id = kb_dir + ("-2025" if batch == "2025" else "") + ("/" + trackpad + variant if trackpad else "")
-        hardware = " ".join(x for x in [p["trackpad"], p["horizontal"], p["north"] and "North (Integrated case)"] if x)
+        hardware = " ".join(x for x in [p["trackpad"], p["horizontal"], p["north"]] if x)
         board = boards.setdefault(board_id, {
             "id": board_id,
             # what the client sees, batch first: "Batch 1: Legendary RGB - TPS65 Horizontal"
@@ -158,6 +165,8 @@ def main():
             "latest": "",
             "firmware": [],
         })
+        if board_id in NOTES:
+            board["note"] = NOTES[board_id]
         if (family, batch) in BATCH_CHANGELOG:
             board["changelog_url"] = BATCH_CHANGELOG[(family, batch)]
         elif family in FAMILY_CHANGELOG:
@@ -172,6 +181,11 @@ def main():
                 with open(sidecar, encoding="utf-8") as f:
                     notes = f.read().strip()
                 break
+        summary = old.get("summary", "")
+        sidecar = os.path.join(HERE, os.path.splitext(name)[0] + ".summary.txt")
+        if os.path.exists(sidecar):
+            with open(sidecar, encoding="utf-8") as f:
+                summary = " ".join(f.read().split())
         board["firmware"].append({
             "version": p["version"],
             "beta": bool(p["beta"]),
@@ -181,6 +195,7 @@ def main():
             "sha256": hashlib.sha256(data).hexdigest(),
             "date": old.get("date") or datetime.date.fromtimestamp(os.path.getmtime(path)).isoformat(),
             "notes": notes,
+            "summary": summary,
         })
 
     for board in boards.values():

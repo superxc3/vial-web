@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-17T04:30:25Z",
+  "generated": "2026-12-19T03:52:52Z",
   "changelog_url": "https://xcmkb-docs.gitbook.io/doc/firmware-changelog",
   "boards": [
     {
@@ -23,7 +23,8 @@
           "size": 196096,
           "sha256": "12736b74a90740fcacb0fad558ef48e02473e29b14d275c416d0f20775d02645",
           "date": "2026-09-09",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -47,7 +48,8 @@
           "size": 240128,
           "sha256": "357d07fba5a7782ea35b90c3bb537add33600668659c4c59dca657ccff3eeac2",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -57,7 +59,8 @@
           "size": 239616,
           "sha256": "d700fcc04fab6351e1cdbcdbb6e67bcf0924b6214541d6da1ca212f510a11364",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.10",
@@ -67,7 +70,8 @@
           "size": 207360,
           "sha256": "15d33d8cc0d41779a90bea553ea79c38b50293996507ac72026418fd96bf89ae",
           "date": "2026-09-14",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -91,7 +95,8 @@
           "size": 240640,
           "sha256": "9fb2100a6bf136f4fd79fbd24eafa6e45daa87fb91823cf897d6a892ab122f18",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -101,7 +106,8 @@
           "size": 240128,
           "sha256": "cae9c951120834949287b0a970a01bcbac94a8c76d977b4c2aa6015c43013fbe",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.10",
@@ -111,7 +117,8 @@
           "size": 207360,
           "sha256": "cea415223e483f74f0cccf73e1c5bceea20c9ee6d24c6bc1a8c65f28b2de0b56",
           "date": "2026-09-14",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -135,7 +142,8 @@
           "size": 233472,
           "sha256": "cce8a16dccc2baf893f1ca37ad55cdb220a40975ff474c56801efde41c0d18ab",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -145,7 +153,8 @@
           "size": 232960,
           "sha256": "22d7aca4dfd96cfe2e5fb4811ea2946387d7508e3da03c727dd0ab9983d106d1",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.10",
@@ -155,7 +164,8 @@
           "size": 201216,
           "sha256": "2e46e49073e8a1211bcd911406986415fa2958cbe032a3b4e73fa088e72906c4",
           "date": "2026-09-14",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -179,7 +189,8 @@
           "size": 233984,
           "sha256": "659388fd27f0baad1c86be1ef1d4279916910e7d43f02703725974bc719e04bf",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -189,7 +200,8 @@
           "size": 233472,
           "sha256": "ecc32da3b14c0547c51140d478f6b59e5fd8f984f60dc2826efc3e0a45c16116",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.10",
@@ -199,7 +211,8 @@
           "size": 201216,
           "sha256": "703c059a7a5525900b1085298247156520b29e0f38c7218ed5f272c0d751ba04",
           "date": "2026-09-14",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -223,7 +236,8 @@
           "size": 233472,
           "sha256": "c2c9ad235267c50c2c6d32ddfa5c03f344ec43af936bc80382178a34a6942f43",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13h",
@@ -233,7 +247,8 @@
           "size": 232960,
           "sha256": "b7badf2d157fb00e06584023e63c900613b90d2a1489aef01ec25af9d02c6a75",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -257,7 +272,8 @@
           "size": 233984,
           "sha256": "62782622d9d4011e7e067e31dbf0285176ab5cd338e5a38afe36f67918dad658",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13h",
@@ -267,7 +283,8 @@
           "size": 233472,
           "sha256": "48dc691a88ee648b570b1fb8d3ffe6d629e6b8ace65456ca8cd612bc3d976a35",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -291,7 +308,8 @@
           "size": 240128,
           "sha256": "332db44a3fb7b660414e1ac8f3208b85e3d4d02782f57abe8fbcbdc3306a20ba",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -301,7 +319,8 @@
           "size": 240128,
           "sha256": "fc0b5758bdcff27c4e5f18e86d2e8c9921999d2b4547f54ba94f84c559b49881",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.10",
@@ -311,7 +330,8 @@
           "size": 207360,
           "sha256": "3b39ed9c677b1109a1b74d1e76456a512a31f482bc6a0ee1639e76549e6670b4",
           "date": "2026-09-14",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -335,7 +355,8 @@
           "size": 233472,
           "sha256": "cbc0f1b6753e01697716d47e1b0c994963e827b2ed222eecbbe5912a7c0da3fe",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -345,7 +366,8 @@
           "size": 233472,
           "sha256": "ee1095f21ffec69593a0119bb6f174b0f819a666a5ba53bf618d3da740eaae2d",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.10",
@@ -355,7 +377,8 @@
           "size": 201216,
           "sha256": "b8a72c26ed30ad46c83b186d4cbfcfb61c8ebdc5f0ba2e0f67c6ed81339aa716",
           "date": "2026-09-14",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -379,7 +402,8 @@
           "size": 233472,
           "sha256": "f6d2e6c782f6d5703d5cc87bd99a25ed1a3a64d4dedefacf8812633871c60cb3",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13h",
@@ -389,7 +413,8 @@
           "size": 233472,
           "sha256": "2212117326363c3e5ad3ed5435b209f79945f4f060ab9e7e028864a27627853e",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ]
     },
@@ -413,7 +438,8 @@
           "size": 240640,
           "sha256": "517a48216c2824bed8fa7e222e1b452690dbe412941898089ac9810a7d14da59",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -423,7 +449,8 @@
           "size": 240128,
           "sha256": "f8ae5ab98132d7f37345d98e3bd7b13d53f7a8dbe3fc8943df22b47f3d5b1b74",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.12",
@@ -433,7 +460,8 @@
           "size": 218624,
           "sha256": "769db81f919cd856e5b1976898769213c8c90a39f5ecd9faa66ab06102fbff7a",
           "date": "2026-12-10",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11b",
@@ -443,7 +471,8 @@
           "size": 211968,
           "sha256": "7f3f65673e5a05fd896f28254b7c73900c4879ed42a6fdb1ce44075179ad8375",
           "date": "2026-11-13",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11",
@@ -453,7 +482,8 @@
           "size": 211968,
           "sha256": "139391611856d77edea70444f72095796aaba5bc1b1abf9bd8cf8bae0ec03e08",
           "date": "2026-10-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.10",
@@ -463,7 +493,8 @@
           "size": 207872,
           "sha256": "803022af62ad25b3de5bda352b6dde5ae29c552ef31c5b6d5ce4657bcb4312a3",
           "date": "2026-09-16",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ],
       "changelog_url": "https://github.com/superxc3/vial-qmk/tree/xcmkb/keyboards/xcmkb/sofleplus2"
@@ -488,7 +519,8 @@
           "size": 233984,
           "sha256": "92f552b5aa9954e0343988d334a1dba7fba74cacc50d13b803b81d571308a4b5",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -498,7 +530,8 @@
           "size": 233472,
           "sha256": "8db803876e82fd92c064d7f5c2896607ef6e053b66acbf026d7a49ecada00f7d",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.12",
@@ -508,7 +541,8 @@
           "size": 211968,
           "sha256": "18edb0e487332eb5125ad93bb65aa55810b73021704296bf99b83b58d7c478de",
           "date": "2026-12-10",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11b",
@@ -518,7 +552,8 @@
           "size": 206336,
           "sha256": "db54e1b7b93b836db2550bfb008287f2f753a525327a253cb911da6a5374ebbe",
           "date": "2026-11-13",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11",
@@ -528,7 +563,8 @@
           "size": 206336,
           "sha256": "b981bfa2659e2438ad7110df99fc1901a1684d5b7c237727241015df14603a81",
           "date": "2026-10-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.10",
@@ -538,7 +574,8 @@
           "size": 201728,
           "sha256": "3efebe61b38e03e083c5a5487ba8ba6bbbf92aac00ce751193d37bbbf39f7623",
           "date": "2026-09-16",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ],
       "changelog_url": "https://github.com/superxc3/vial-qmk/tree/xcmkb/keyboards/xcmkb/sofleplus2"
@@ -563,7 +600,8 @@
           "size": 233984,
           "sha256": "1102e5f733a78727dd291d8b122ca40095e18f0019f9c173cd9ecdebfaba8807",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13h",
@@ -573,7 +611,8 @@
           "size": 233472,
           "sha256": "ca78a7c283acf2d72f10df013be422fc5a1d284e116e4b3b00a79ab0ab1a72fd",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.12h",
@@ -583,7 +622,8 @@
           "size": 211968,
           "sha256": "57fe3b1a8add91002792f5d58ceb24fd32fe6f354643282ccc75625cc26a1e33",
           "date": "2026-12-10",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11hb",
@@ -593,7 +633,8 @@
           "size": 206336,
           "sha256": "408b55dc5f451e15a73ed8688235bdde1abe11e8976e0317761e9c2df54c7789",
           "date": "2026-11-13",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11h",
@@ -603,7 +644,8 @@
           "size": 206336,
           "sha256": "c8f79b029be51ba73848de0b3f1b6ad9ef55bf7118208d93f9f807d8916914ad",
           "date": "2026-10-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.10h",
@@ -613,7 +655,8 @@
           "size": 201728,
           "sha256": "23db3593025399b2a78f0894d075ef6e2802cb82dbdf1d3693d843a69f2936ad",
           "date": "2026-09-08",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ],
       "changelog_url": "https://github.com/superxc3/vial-qmk/tree/xcmkb/keyboards/xcmkb/sofleplus2"
@@ -638,7 +681,8 @@
           "size": 231936,
           "sha256": "6501e7ff93c4a9050535bae75c351cdb49172ff7996116e0bba7912a422746e6",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -648,7 +692,8 @@
           "size": 231424,
           "sha256": "848daf81ab758555ea0b55989f97a3b8227b22e3d2bf7182a325ef667e60ce04",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11b",
@@ -658,7 +703,8 @@
           "size": 203776,
           "sha256": "e43da73aadf00f679f0881edbc1b5ac03d194071e51a4cf8f1cd23e909465b4d",
           "date": "2026-11-13",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11a",
@@ -668,7 +714,8 @@
           "size": 203264,
           "sha256": "f70ec72f151fc4058997bc49629582abbb8957a60075b5d04b5471d2c0e3384a",
           "date": "2026-11-01",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ],
       "changelog_url": "https://github.com/superxc3/vial-qmk/tree/xcmkb/keyboards/xcmkb/corneplus2"
@@ -693,7 +740,8 @@
           "size": 233984,
           "sha256": "a2c4e299b0a6b9f4f88ac71cfe4cea80d369496ceade8bbb4ff66a9803ff28aa",
           "date": "2026-12-17",
-          "notes": ""
+          "notes": "",
+          "summary": "Trackpad tab: new Mounting switch, in case the cursor moves the wrong way round."
         },
         {
           "version": "5.14",
@@ -703,7 +751,8 @@
           "size": 232960,
           "sha256": "94ad15a780c346f5854158be63a361cf380e986a19dfd740bf9a7db86b7ae170",
           "date": "2026-12-15",
-          "notes": ""
+          "notes": "",
+          "summary": "Lighting: the launch effect no longer replays on Caps Lock or Num Lock, and a moving finger keeps the lights awake in Windows touchpad mode."
         },
         {
           "version": "5.13",
@@ -713,7 +762,8 @@
           "size": 232448,
           "sha256": "b49eaeee7cd998a614fb426b4ce9ea986da5f45aea29c2144cce0ac9975eb6f1",
           "date": "2026-12-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11b",
@@ -723,7 +773,8 @@
           "size": 204288,
           "sha256": "6a4fc1803dc3493b0b3a0ef320e9b409fc09abe18e57f07d575fa00af4833434",
           "date": "2026-11-13",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11a",
@@ -733,7 +784,8 @@
           "size": 204288,
           "sha256": "7c67b738ea31ce8b938edfd60e88d8af5736ef10f57ff32cd605707d45232715",
           "date": "2026-10-19",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         },
         {
           "version": "5.11",
@@ -743,14 +795,15 @@
           "size": 204288,
           "sha256": "2c0d8e6d82ec3849eea4e22a29a478a54d11c8a3f4110c7eb63e995f84decf81",
           "date": "2026-10-11",
-          "notes": ""
+          "notes": "",
+          "summary": ""
         }
       ],
       "changelog_url": "https://github.com/superxc3/vial-qmk/tree/xcmkb/keyboards/xcmkb/corneplus2"
     },
     {
       "id": "corneplus2/tps43n",
-      "name": "CornePLUS2 (current, with disc) - TPS43 North (Integrated case)",
+      "name": "CornePLUS2 (current, with disc) - TPS43 North",
       "family": "CornePLUS2",
       "trackpad": "TPS43",
       "horizontal": false,
@@ -768,9 +821,11 @@
           "size": 233984,
           "sha256": "112bf967f7e22f7d1cd197f34d329fb9cd9a0b70acd2598f0c4b02838cf90d64",
           "date": "2026-12-17",
-          "notes": ""
+          "notes": "",
+          "summary": "First release for the Integrated-plate case: the trackpad is turned round to match."
         }
       ],
+      "note": "Integrated-plate 3D case frame only",
       "changelog_url": "https://github.com/superxc3/vial-qmk/tree/xcmkb/keyboards/xcmkb/corneplus2"
     }
   ]
