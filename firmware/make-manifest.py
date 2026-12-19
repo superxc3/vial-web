@@ -71,7 +71,7 @@ BATCHES = {
 
 # Short badge shown with a board in the Updates tab (and on its picture), by board id.
 NOTES = {
-    "corneplus2/tps43n": "Integrated-plate 3D case frame only",
+    "corneplus2/tps43n": "If cursor reversed",   # was "Integrated-plate 3D case frame only"
 }
 
 # Versions offered only to clients whose trackpad cursor moves the wrong way round, by board id: never the

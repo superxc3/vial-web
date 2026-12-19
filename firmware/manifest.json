@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-19T04:11:03Z",
+  "generated": "2026-12-19T04:20:48Z",
   "changelog_url": "https://xcmkb-docs.gitbook.io/doc/firmware-changelog",
   "boards": [
     {
@@ -826,7 +826,7 @@
           "summary": "First release for the Integrated-plate case: the trackpad is turned round to match."
         }
       ],
-      "note": "Integrated-plate 3D case frame only",
+      "note": "If cursor reversed",
       "changelog_url": "https://github.com/superxc3/vial-qmk/tree/xcmkb/keyboards/xcmkb/corneplus2"
     }
   ]

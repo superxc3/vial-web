@@ -18,7 +18,7 @@ import pathlib
 import re
 import sys
 
-from PyQt5.QtCore import Qt, QUrl, QRectF, QStandardPaths, pyqtSignal
+from PyQt5.QtCore import Qt, QUrl, QRectF, QStandardPaths, QEvent, pyqtSignal
 from PyQt5.QtGui import QDesktopServices, QPainter, QColor, QPen, QFont
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QDialog,
                              QPushButton, QComboBox, QScrollArea, QFrame, QSizePolicy, QToolButton)
@@ -136,9 +136,24 @@ def _show_modal(dialog):
     dialog.show()
 
 
+class _Column(QWidget):
+    """A fixed-width column. The scroll area sizes the page by asking its layout for the height at the
+    viewport's width; with wrapped labels inside, that (wider) answer is too short, and the column was
+    squeezed, drawing the board cards over each other. So the column keeps its minimum height at what its
+    contents need at its own width, updated whenever its layout changes."""
+
+    def event(self, ev):
+        if ev.type() == QEvent.LayoutRequest and self.layout() is not None \
+                and self.minimumWidth() == self.maximumWidth():
+            need = self.layout().totalHeightForWidth(self.minimumWidth())
+            if need > 0 and need != self.minimumHeight():
+                self.setMinimumHeight(need)
+        return super().event(ev)
+
+
 def _centered_scroll(inner_layout, width=None):
     """Same framing as the Trackpad/OLED tabs: natural (or fixed) width, centred, scrollable."""
-    content = QWidget()
+    content = _Column()
     content.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Maximum)
     content.setLayout(inner_layout)
     if width:
@@ -217,42 +232,6 @@ class MiniHalf(QWidget):
                 p.drawRoundedRect(QRectF(-self.KEY / 2, -h / 2, self.KEY, h), 3, 3)
                 p.restore()
         p.end()
-
-
-class TrackpadShape(QWidget):
-    """Outline of a trackpad, to tell the SoflePLUS2 variants apart by size and direction."""
-
-    def __init__(self, width, height, parent=None):
-        super().__init__(parent)
-        self.setFixedSize(width + 2, height + 2)
-
-    def paintEvent(self, ev):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        edge = QColor(self.palette().color(self.foregroundRole()))
-        edge.setAlpha(170)
-        p.setPen(QPen(edge, 1.5))
-        p.drawRoundedRect(QRectF(1, 1, self.width() - 2, self.height() - 2), 4, 4)
-        p.end()
-
-
-def _trackpad_guide():
-    """Note under the board choice: which SoflePLUS2 trackpad is which."""
-    grid = QGridLayout()
-    grid.setContentsMargins(0, 0, 0, 0)
-    grid.setHorizontalSpacing(10)
-    grid.setVerticalSpacing(4)
-    for r, (size, name, look) in enumerate([
-        ((20, 20), "TPS43", tr("Updates", "small square")),
-        ((24, 34), "TPS65", tr("Updates", "large rectangle, vertical (taller than wide)")),
-        ((34, 24), "TPS65 Horizontal", tr("Updates", "large rectangle, horizontal (wider than tall)")),
-    ]):
-        grid.addWidget(TrackpadShape(*size), r, 0, Qt.AlignCenter)
-        grid.addWidget(QLabel("<b>{}</b>: {}".format(name, look)), r, 1)
-    grid.setColumnStretch(1, 1)
-    w = QWidget()
-    w.setLayout(grid)
-    return w
 
 
 class SaveLayoutCheck(QDialog):
@@ -501,8 +480,9 @@ def _summary(fw):
 
 class _BoardCard(QFrame):
     """A picture card under "Which keyboard do you have?". A frame, not a button, so that its height comes
-    from its contents: a button with a layout inside does not grow with it, and the cards overlapped on the
-    web build, whose fonts are larger."""
+    from its contents (a button with a layout inside does not grow with it). Its labels do not wrap: a wrapped
+    label makes the card height-for-width, and the page's scroll area then squeezes it below its contents
+    (the name drawn over the picture on the web build)."""
 
     clicked = pyqtSignal()
     STYLE = ("QFrame#boardCard {{ border: {} solid {}; border-radius: 12px; }} "
@@ -518,16 +498,15 @@ class _BoardCard(QFrame):
         self.setFixedWidth(width)
         self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Minimum)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(12, 12, 12, 10)
+        lay.setContentsMargins(9, 12, 9, 10)
         lay.setSpacing(3)
-        pic = BoardPicture(width - 24)
+        pic = BoardPicture(width - 22)     # margins and a 2px border (chosen card)
         pic.set_board(board)
         lay.addWidget(pic)
         name, sub = _title(board)
         for text, css in ((name, "font-weight: bold"), (sub, _MUTED)):
             if text:
-                lbl = QLabel(text)
-                lbl.setWordWrap(True)
+                lbl = QLabel(text)        # one line: see the class note
                 lbl.setStyleSheet(css)
                 lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
                 lay.addWidget(lbl)
@@ -678,8 +657,6 @@ class Updates(BasicEditor):
         self.lbl_hint.setText(tr("Updates", _BATCH_HINT).format(url=html.escape(self._changelog_url(), quote=True)))
         self.lbl_hint.linkActivated.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
         ch.addWidget(self.lbl_hint)
-        ch.addWidget(_wrapped(tr("Updates", "SoflePLUS2 trackpads:"), style=_MUTED))
-        ch.addWidget(_trackpad_guide())
         inner.addWidget(self.chooser)
 
         # 5. More options, folded away: plain text links, so nothing competes with the Update button
@@ -944,8 +921,10 @@ class Updates(BasicEditor):
         self.lbl_mirror_done.setVisible(self.mirror_restored)
         self.lbl_mirror_done.setText(tr("Updates", "✓ Mirror fix done: keys A and B are back to normal. Still "
                                                    "mirrored? Use Keys mirrored? under More options again."))
-        self.lbl_links.setText("&nbsp;&nbsp;·&nbsp;&nbsp;".join(
-            '<a href="{}">{}</a>'.format(action, html.escape(label)) for action, label in self._links()))
+        # breaks only between links, never inside one
+        self.lbl_links.setText("&nbsp; · ".join(
+            '<a href="{}">{}</a>'.format(action, html.escape(label).replace(" ", "&nbsp;"))
+            for action, label in self._links()))
         self._show_selected()
 
     # ---- slots ----
