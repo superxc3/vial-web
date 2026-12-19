@@ -5,7 +5,7 @@ Each UF2 is placed under a *board* by the USB product string embedded in it (the
 same string the keyboard announces over WebHID), so the manifest matches what the
 web app will see. The naming rule is:
 
-    <Family> [<TPS43|TPS65>] [Horizontal] v<major>.<minor>[<letter>] [<batch words>] [Beta ...]
+    <Family> [<TPS43|TPS65>] [Horizontal] [North] v<major>.<minor>[<letter>] [<batch words>] [Beta ...]
 
 Release notes come from a sidecar text file next to the UF2 with the same stem
 (`xcmkb_sofleplus2_tps65-510h.md` or `.txt`); without one, a `notes` value already in
@@ -47,6 +47,7 @@ PRODUCT_RE = re.compile(
     r"(?: (?P<year>\(2025\)))?"
     r"(?: (?P<trackpad>TPS43|TPS65))?"
     r"(?: (?P<horizontal>Horizontal))?"
+    r"(?: (?P<north>North))?"
     r" v(?P<version>\d+\.\d+(?:\.\d+)?[a-z]*)"
     r"(?: (?P<batch>Legendary RGB|Legendary|Signature RGB))?"
     r"(?: (?P<beta>Beta.*))?$"
@@ -138,8 +139,11 @@ def main():
         if not name.startswith("xcmkb_{}_".format(kb_dir)) and name != "xcmkb_{}.uf2".format(kb_dir):
             problems.append("{}: product string {!r} says {} but the file name does not".format(name, product, kb_dir))
         trackpad = (p["trackpad"] or "").lower()
-        board_id = kb_dir + ("-2025" if batch == "2025" else "") + ("/" + trackpad + ("h" if p["horizontal"] else "") if trackpad else "")
-        hardware = " ".join(x for x in [p["trackpad"], p["horizontal"]] if x)
+        # North: same PCB, trackpad turned round for the Integrated case. A board of its own, so that
+        # neither case is ever offered the other one's file.
+        variant = ("h" if p["horizontal"] else "") + ("n" if p["north"] else "")
+        board_id = kb_dir + ("-2025" if batch == "2025" else "") + ("/" + trackpad + variant if trackpad else "")
+        hardware = " ".join(x for x in [p["trackpad"], p["horizontal"], p["north"] and "North (Integrated case)"] if x)
         board = boards.setdefault(board_id, {
             "id": board_id,
             # what the client sees, batch first: "Batch 1: Legendary RGB - TPS65 Horizontal"
@@ -147,6 +151,7 @@ def main():
             "family": family,
             "trackpad": p["trackpad"] or "",
             "horizontal": bool(p["horizontal"]),
+            "north": bool(p["north"]),
             "batch": batch,
             "batch_no": batch_no,
             "batch_label": batch_label,
@@ -194,7 +199,7 @@ def main():
         "schema": 1,
         "generated": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "changelog_url": previous.get("changelog_url", CHANGELOG_URL),
-        "boards": sorted(boards.values(), key=lambda b: (b["batch_no"], b["trackpad"], b["horizontal"])),
+        "boards": sorted(boards.values(), key=lambda b: (b["batch_no"], b["trackpad"], b["horizontal"], b["north"])),
     }
     with open(MANIFEST, "w", encoding="utf-8", newline="\n") as f:
         json.dump(manifest, f, indent=2, ensure_ascii=False)

@@ -100,6 +100,14 @@ OLED_SETTINGS_DEFAULTS = {
 VIALRGB_XCMKB_LIGHTING         = 0x57
 VIALRGB_XCMKB_LIGHTING_MAGIC   = 0x58
 VIALRGB_XCMKB_LIGHTING_VERSION = 1
+# Which way round the trackpad is mounted (CornePLUS2 v5.14a firmware, quantum/vialrgb.h):
+#   GET -> [0] magic, [1] version, [2] mounting, [3] the firmware's default mounting
+#   SET -> [0] version, [1] mounting
+# The firmware saves it itself. Older firmware echoes the GET request (no magic).
+VIALRGB_TRACKPAD_MOUNT         = 0x58
+VIALRGB_TRACKPAD_MOUNT_MAGIC   = 0x4D
+VIALRGB_TRACKPAD_MOUNT_VERSION = 1
+TRACKPAD_SOUTH, TRACKPAD_NORTH = range(2)
 # VialRGB effect ids from here up are the OddlyRight/XCMKB effects
 VIALRGB_XCMKB_EFFECTS = 0x1000
 VIALRGB_XCMKB_TOUCH   = 0x1008

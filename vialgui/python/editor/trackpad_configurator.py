@@ -5,6 +5,7 @@ from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
 from PyQt5.QtCore import Qt
 
 from editor.basic_editor import BasicEditor
+from protocol.constants import TRACKPAD_SOUTH, TRACKPAD_NORTH
 from vial_device import VialKeyboard
 
 
@@ -78,6 +79,27 @@ class TrackpadConfigurator(BasicEditor):
         )
         info.setWordWrap(True)
         inner_s.addWidget(info)
+
+        # Mounting (firmware that can turn the trackpad round only; see rebuild())
+        self.mount_combo = QComboBox()
+        self.mount_combo.addItem("Southway (regular case)", TRACKPAD_SOUTH)
+        self.mount_combo.addItem("Northway (Integrated case)", TRACKPAD_NORTH)
+        self.mount_combo.currentIndexChanged.connect(self._on_mount_changed)
+        mount_row = QHBoxLayout()
+        mount_row.addWidget(QLabel("Trackpad mounting:"))
+        mount_row.addWidget(self.mount_combo)
+        mount_row.addStretch()
+        mount_note = QLabel(
+            "Change this if the cursor moves the wrong way round, in both directions. It applies at once, on every "
+            "computer.\nUpdating the firmware sets it back to the default of the firmware file."
+        )
+        mount_note.setWordWrap(True)
+        self.mount_group = QGroupBox("Mounting")
+        mount_layout = QVBoxLayout()
+        mount_layout.addLayout(mount_row)
+        mount_layout.addWidget(mount_note)
+        self.mount_group.setLayout(mount_layout)
+        inner_s.addWidget(self.mount_group)
 
         # Pointer
         pointer_group = QGroupBox("Pointer")
@@ -314,6 +336,10 @@ class TrackpadConfigurator(BasicEditor):
 
     # ── Button handlers ───────────────────────────────────────────────────────
 
+    def _on_mount_changed(self, _index):
+        if self.keyboard and not self._loading:
+            self.keyboard.set_trackpad_mount(self.mount_combo.currentData())
+
     def _on_apply_settings(self):
         if self.keyboard:
             self.keyboard.set_trackpad_settings(self._collect_settings())
@@ -336,6 +362,10 @@ class TrackpadConfigurator(BasicEditor):
         self.keyboard = device.keyboard
         self._loading = True
         try:
+            mount = self.keyboard.trackpad_mount
+            self.mount_group.setVisible(mount is not None)
+            if mount is not None:
+                self.mount_combo.setCurrentIndex(self.mount_combo.findData(mount))
             self._load_settings()
             self._load_layers()
         finally:

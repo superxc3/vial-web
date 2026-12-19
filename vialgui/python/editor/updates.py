@@ -33,6 +33,7 @@ PRODUCT_RE = re.compile(
     r"(?: (?P<year>\(2025\)))?"
     r"(?: (?P<trackpad>TPS43|TPS65))?"
     r"(?: (?P<horizontal>Horizontal))?"
+    r"(?: (?P<north>North))?"
     r" v(?P<version>\d+\.\d+(?:\.\d+)?[a-z]*)"
     r"(?: (?P<batch>Legendary RGB|Legendary|Signature RGB))?"
     r"(?: (?P<beta>Beta.*))?$"
@@ -68,7 +69,7 @@ _GREEN = "#3cb371"
 _BATCH_HINT = ("“Batch” is the PCB generation of your keyboard (see your order or the XCMKB docs), "
                "not the firmware version. Not sure which SoflePLUS version you have? Check your batch in the "
                "<a href=\"{url}\">firmware changelog</a>. CornePLUS2: choose “2025, no disc” if your keyboard "
-               "has no spinning disc, “current, with disc” if it has one.")
+               "has no spinning disc, “current, with disc” if it has one; “North” is only for the Integrated case.")
 
 _FALLBACK_CHANGELOG = "https://xcmkb-docs.gitbook.io/doc/firmware-changelog"
 
@@ -600,8 +601,9 @@ class Updates(BasicEditor):
         if p["family"] == "SoflePLUS2" and _version_key(p["version"])[:2] < _DETECT_FROM:
             return None, None
         for b in self.boards:
-            if (b["family"], b["trackpad"], b["horizontal"], b["batch"]) == \
-                    (p["family"], p["trackpad"] or "", bool(p["horizontal"]), p["batch"] or ("2025" if p["year"] else "")):
+            if (b["family"], b["trackpad"], b["horizontal"], b.get("north", False), b["batch"]) == \
+                    (p["family"], p["trackpad"] or "", bool(p["horizontal"]), bool(p["north"]),
+                     p["batch"] or ("2025" if p["year"] else "")):
                 return b, None
         return None, None
 

@@ -137,6 +137,9 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         # None = not probed yet, False = firmware has no VIALRGB 0x54 (matrix tester knobs)
         self.encoder_events_supported = None
         self.trackpad_supported = False
+        # Northway / southway (VIALRGB 0x58); None = the firmware cannot turn the trackpad round.
+        # Not part of a saved layout: it belongs to the case, not to the keymap.
+        self.trackpad_mount = None
         self.oled_supported = False
         # Runtime OLED settings (VIALRGB 0x55, v5.12 firmware); see reload_oled_settings()
         from protocol.constants import OLED_SETTINGS_DEFAULTS
@@ -385,6 +388,10 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
                 try:
                     self.reload_trackpad_settings()
                     self.reload_trackpad_layers()
+                except Exception:
+                    pass
+                try:
+                    self.reload_trackpad_mount()
                 except Exception:
                     pass
                 try:
@@ -1117,6 +1124,28 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
                           s3 & 0xFF, (s3 >> 8) & 0xFF)
         self.usb_send(self.dev, msg, retries=20)
         self.trackpad_layers = dict(layers)
+
+    def reload_trackpad_mount(self):
+        """Probe the trackpad mounting (sub-ID 0x58). Firmware without it echoes the request, so no
+        magic -> trackpad_mount stays None."""
+        from protocol.constants import VIALRGB_TRACKPAD_MOUNT, VIALRGB_TRACKPAD_MOUNT_MAGIC, \
+            VIALRGB_TRACKPAD_MOUNT_VERSION, TRACKPAD_SOUTH, TRACKPAD_NORTH
+        self.trackpad_mount = None
+        data = self.usb_send(self.dev, struct.pack("BB", CMD_VIA_LIGHTING_GET_VALUE,
+                                                   VIALRGB_TRACKPAD_MOUNT), retries=20)[2:]
+        if len(data) < 4 or data[0] != VIALRGB_TRACKPAD_MOUNT_MAGIC or data[1] != VIALRGB_TRACKPAD_MOUNT_VERSION:
+            return
+        if data[2] in (TRACKPAD_SOUTH, TRACKPAD_NORTH):
+            self.trackpad_mount = data[2]
+
+    def set_trackpad_mount(self, mount):
+        """Turn the trackpad round (sub-ID 0x58); the firmware applies and saves it itself."""
+        from protocol.constants import VIALRGB_TRACKPAD_MOUNT, VIALRGB_TRACKPAD_MOUNT_VERSION
+        if self.trackpad_mount is None:
+            return
+        self.usb_send(self.dev, struct.pack("BBBB", CMD_VIA_LIGHTING_SET_VALUE, VIALRGB_TRACKPAD_MOUNT,
+                                            VIALRGB_TRACKPAD_MOUNT_VERSION, mount), retries=20)
+        self.trackpad_mount = mount
 
     def reload_oled_config(self):
         """Fetch OLED label config from keyboard (sub-ID 0x52)."""
