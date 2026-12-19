@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-19T03:52:52Z",
+  "generated": "2026-12-19T04:11:03Z",
   "changelog_url": "https://xcmkb-docs.gitbook.io/doc/firmware-changelog",
   "boards": [
     {
@@ -730,7 +730,7 @@
       "batch": "",
       "batch_no": 12,
       "batch_label": "CornePLUS2 (current, with disc)",
-      "latest": "5.14a",
+      "latest": "5.14",
       "firmware": [
         {
           "version": "5.14a",
@@ -799,6 +799,7 @@
           "summary": ""
         }
       ],
+      "reverse_fix": "5.14a",
       "changelog_url": "https://github.com/superxc3/vial-qmk/tree/xcmkb/keyboards/xcmkb/corneplus2"
     },
     {

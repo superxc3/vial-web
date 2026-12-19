@@ -18,7 +18,7 @@ import pathlib
 import re
 import sys
 
-from PyQt5.QtCore import Qt, QUrl, QRectF, QStandardPaths
+from PyQt5.QtCore import Qt, QUrl, QRectF, QStandardPaths, pyqtSignal
 from PyQt5.QtGui import QDesktopServices, QPainter, QColor, QPen, QFont
 from PyQt5.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QDialog,
                              QPushButton, QComboBox, QScrollArea, QFrame, QSizePolicy, QToolButton)
@@ -499,19 +499,24 @@ def _summary(fw):
     return text
 
 
-class _BoardCard(QPushButton):
-    """A picture card under "Which keyboard do you have?"."""
+class _BoardCard(QFrame):
+    """A picture card under "Which keyboard do you have?". A frame, not a button, so that its height comes
+    from its contents: a button with a layout inside does not grow with it, and the cards overlapped on the
+    web build, whose fonts are larger."""
 
-    STYLE = ("QPushButton { border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 12px; background: transparent; } "
-             "QPushButton:hover { background: rgba(128, 128, 128, 0.10); } "
-             "QPushButton:checked { border: 2px solid %s; }") % _BLUE
+    clicked = pyqtSignal()
+    STYLE = ("QFrame#boardCard {{ border: {} solid {}; border-radius: 12px; }} "
+             "QFrame#boardCard:hover {{ background: rgba(128, 128, 128, 0.10); }}")
 
     def __init__(self, board, width, parent=None):
         super().__init__(parent)
         self.board = board
-        self.setCheckable(True)
-        self.setStyleSheet(self.STYLE)
+        self.setObjectName("boardCard")
+        self.setAttribute(Qt.WA_Hover)
         self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setFixedWidth(width)
+        self.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Minimum)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 12, 12, 10)
         lay.setSpacing(3)
@@ -522,7 +527,8 @@ class _BoardCard(QPushButton):
         for text, css in ((name, "font-weight: bold"), (sub, _MUTED)):
             if text:
                 lbl = QLabel(text)
-                lbl.setStyleSheet(css + "; border: none; background: transparent")
+                lbl.setWordWrap(True)
+                lbl.setStyleSheet(css)
                 lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
                 lay.addWidget(lbl)
         if board.get("note"):
@@ -530,8 +536,22 @@ class _BoardCard(QPushButton):
             badge.setAttribute(Qt.WA_TransparentForMouseEvents)
             lay.addWidget(badge, 0, Qt.AlignLeft)
         lay.addStretch()
-        self.setFixedWidth(width)
-        self.setMinimumHeight(lay.sizeHint().height())
+        self.setChecked(False)
+
+    def setChecked(self, checked):
+        self.checked = checked
+        self.setStyleSheet(self.STYLE.format("2px" if checked else "1px",
+                                             _BLUE if checked else "rgba(128, 128, 128, 0.35)"))
+
+    def mouseReleaseEvent(self, ev):
+        if ev.button() == Qt.LeftButton and self.rect().contains(ev.pos()):
+            self.clicked.emit()
+
+    def keyPressEvent(self, ev):
+        if ev.key() in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
+            self.clicked.emit()
+        else:
+            super().keyPressEvent(ev)
 
 
 class Updates(BasicEditor):
@@ -550,6 +570,8 @@ class Updates(BasicEditor):
         self.auto_entry = None
         self.update_available = False
         self.mirror_restored = False
+        self.reverse = False     # client said the cursor moves the wrong way round: offer the board's reverse_fix
+        self.target = None       # version the Update button aims for
 
         inner = QVBoxLayout()
         inner.setContentsMargins(4, 4, 4, 4)
@@ -576,6 +598,8 @@ class Updates(BasicEditor):
         lay.addWidget(self.lbl_sub)
         self.lbl_status = _wrapped()
         lay.addWidget(self.lbl_status)
+        self.lbl_reverse = _wrapped()
+        lay.addWidget(self.lbl_reverse)
         lay.addSpacing(4)
         self.btn_update = QPushButton()
         self.btn_update.setCursor(Qt.PointingHandCursor)
@@ -636,8 +660,8 @@ class Updates(BasicEditor):
         for b in self.boards:
             if has_picture(b):
                 c = _BoardCard(b, card_w)
-                c.clicked.connect(lambda _checked, board=b: self._choose(board))
-                grid.addWidget(c, len(self.cards) // 2, len(self.cards) % 2, Qt.AlignTop)
+                c.clicked.connect(lambda board=b: self._choose(board))
+                grid.addWidget(c, len(self.cards) // 2, len(self.cards) % 2)
                 self.cards.append(c)
         ch.addLayout(grid)
         older = [b for b in self.boards if not has_picture(b)]
@@ -794,7 +818,7 @@ class Updates(BasicEditor):
         if self.entry is not None and running == version:
             # nothing to do: a quiet button, so blue always means "something to do"
             text, style = tr("Updates", "Install v{} again"), _BTN_QUIET
-        elif version == self.board["latest"]:
+        elif version == self.target:
             text, style = tr("Updates", "Update to v{}"), _BTN_BLUE
         else:
             text, style = tr("Updates", "Install v{}"), _BTN_QUIET
@@ -811,6 +835,9 @@ class Updates(BasicEditor):
         if self.auto_board is not None:
             links.append(("board", tr("Updates", "Use the detected keyboard") if self.override
                           else tr("Updates", "Not your keyboard?")))
+        if self.board is not None and self.board.get("reverse_fix") and not self._on_fix():
+            links.append(("reverse", tr("Updates", "Back to the normal version") if self.reverse
+                          else tr("Updates", "Cursor moves the wrong way round?")))
         if self.board is not None:
             links.append(("versions", tr("Updates", "Other versions")))
             links.append(("download", tr("Updates", "Download file")))
@@ -822,8 +849,14 @@ class Updates(BasicEditor):
         links.append(("steps", tr("Updates", "Step-by-step help")))
         return links
 
+    def _on_fix(self):
+        """The keyboard already runs its board's reversed-cursor version."""
+        fix = (self.board or {}).get("reverse_fix")
+        return bool(fix) and self.entry is not None and self._running_version() == fix
+
     def _refresh(self):
         self.update_available = False
+        self.target = None
         running = self._running_version()
         reports = tr("Updates", "your keyboard reports “{}”").format(self.product) if self.product \
             else tr("Updates", "your keyboard reports no product name")
@@ -832,19 +865,31 @@ class Updates(BasicEditor):
         self.combo_version.clear()
         if self.board:
             latest = self.board["latest"]
+            # a reverse_fix version (regular CornePLUS2 v5.14a) is only offered to a client whose cursor is
+            # reversed, or kept for a keyboard that already runs it; it is never the board's latest
+            fix = self.board.get("reverse_fix")
+            fix_shown = bool(fix) and (self.reverse or self._on_fix())
+            self.target = fix if fix_shown else latest
             for fw in self.board["firmware"]:
+                if fw["version"] == fix and not fix_shown:
+                    continue
                 text = "v{}  ({})".format(fw["version"], fw["date"])
                 if fw["beta"]:
                     text += "  beta"
                 if fw["version"] == latest:
                     text += "  ← latest"
+                if fw["version"] == fix:
+                    text += "  ← for a reversed cursor"
                 self.combo_version.addItem(text, fw["version"])
-            self.combo_version.setCurrentIndex(max(0, self.combo_version.findData(latest)))
+            self.combo_version.setCurrentIndex(max(0, self.combo_version.findData(self.target)))
             if self.override and self.auto_board is not None and self.board is not self.auto_board:
                 self._set_status("update", tr("Updates", _OVERRIDE_NOTE).format(
                     product=self.product, board=self.board["name"]))
-            elif self.entry and running == latest:
+            elif self.entry and running == self.target:
                 self._set_status("ok", tr("Updates", "Up to date (v{})").format(running))
+            elif self.reverse:
+                self._set_status("update", tr("Updates", "For a cursor that moves the wrong way round: v{}")
+                                 .format(fix))
             elif self.entry:
                 self.update_available = True
                 self._set_status("update", tr("Updates", "A new version is ready: v{} → v{}").format(running, latest))
@@ -864,6 +909,14 @@ class Updates(BasicEditor):
             self.lbl_name.setText(tr("Updates", "Not recognised"))
             self.lbl_sub.setText(reports[:1].upper() + reports[1:])
         self.combo_version.blockSignals(False)
+
+        reverse_note = self.reverse and self.board is not None and not self._on_fix()
+        self.lbl_reverse.setVisible(reverse_note)
+        if reverse_note:
+            self.lbl_reverse.setText(tr("Updates", "v{} adds a Mounting switch. Update both halves, then open the "
+                                                   "Trackpad tab → Mounting and choose the other direction. "
+                                                   "Your cursor is fine? Stay on v{}.")
+                                     .format(self.board["reverse_fix"], self.board["latest"]))
 
         self.picture.set_board(self.board)
         note = (self.board or {}).get("note", "")
@@ -917,12 +970,16 @@ class Updates(BasicEditor):
             self._on_mirror()
         elif action == "steps":
             self.lbl_steps.setVisible(not self.lbl_steps.isVisible())
+        elif action == "reverse":
+            self.reverse = not self.reverse
+            self._refresh()
 
     def _choose(self, board):
         if not self._manual():
             return
         self.board = board
         self.entry = self.auto_entry if board is self.auto_board else None
+        self.reverse = False
         self._refresh()
 
     def _on_older_chosen(self, index):
@@ -934,6 +991,7 @@ class Updates(BasicEditor):
 
     def _on_troubleshoot(self):
         self.override = not self.override
+        self.reverse = False
         if not self.override:
             self.board, self.entry = self.auto_board, self.auto_entry
         self._refresh()
@@ -1014,5 +1072,6 @@ class Updates(BasicEditor):
         self.board, self.entry = self._detect(self.product)
         self.auto_board, self.auto_entry = self.board, self.entry
         self.override = False
+        self.reverse = False
         self.detected = self.board is not None
         self._refresh()

@@ -74,6 +74,12 @@ NOTES = {
     "corneplus2/tps43n": "Integrated-plate 3D case frame only",
 }
 
+# Versions offered only to clients whose trackpad cursor moves the wrong way round, by board id: never the
+# board's `latest`, hidden in the Updates tab until the client says the cursor is reversed.
+REVERSE_FIX = {
+    "corneplus2/tps43": "5.14a",   # Mounting switch; regular boards stay on 5.14 (decided 2026-12-19)
+}
+
 
 def read_uf2(path):
     """Return (flash image bytes, base address) after validating every block."""
@@ -167,6 +173,8 @@ def main():
         })
         if board_id in NOTES:
             board["note"] = NOTES[board_id]
+        if board_id in REVERSE_FIX:
+            board["reverse_fix"] = REVERSE_FIX[board_id]
         if (family, batch) in BATCH_CHANGELOG:
             board["changelog_url"] = BATCH_CHANGELOG[(family, batch)]
         elif family in FAMILY_CHANGELOG:
@@ -198,9 +206,13 @@ def main():
             "summary": summary,
         })
 
+    for board_id, version in REVERSE_FIX.items():
+        if board_id in boards and not any(fw["version"] == version for fw in boards[board_id]["firmware"]):
+            problems.append("{}: reverse_fix {!r} matches no file".format(board_id, version))
     for board in boards.values():
         board["firmware"].sort(key=lambda fw: version_key(fw["version"]), reverse=True)
-        release = [fw for fw in board["firmware"] if not fw["beta"]] or board["firmware"]
+        release = [fw for fw in board["firmware"] if not fw["beta"] and fw["version"] != board.get("reverse_fix")] \
+            or board["firmware"]
         board["latest"] = release[0]["version"]
         override = prev_boards.get(board["id"], {}).get("latest_override")
         if override:
